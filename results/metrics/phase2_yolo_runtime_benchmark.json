@@ -1,0 +1,32 @@
+[
+  {
+    "runtime": "pytorch",
+    "imgsz": 416,
+    "frames": 25,
+    "avg_inference_ms": 32.87,
+    "p95_inference_ms": 55.26,
+    "effective_fps": 29.94,
+    "avg_detections": 0.0,
+    "peak_rss_mb": 604.54
+  },
+  {
+    "runtime": "onnx",
+    "imgsz": 416,
+    "frames": 25,
+    "avg_inference_ms": 20.58,
+    "p95_inference_ms": 21.83,
+    "effective_fps": 46.58,
+    "avg_detections": 0.0,
+    "peak_rss_mb": 646.02
+  },
+  {
+    "runtime": "openvino",
+    "imgsz": 416,
+    "frames": 25,
+    "avg_inference_ms": 44.71,
+    "p95_inference_ms": 83.67,
+    "effective_fps": 22.09,
+    "avg_detections": 0.0,
+    "peak_rss_mb": 706.41
+  }
+]

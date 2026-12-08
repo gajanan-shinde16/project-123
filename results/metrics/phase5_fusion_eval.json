@@ -1,0 +1,70 @@
+{
+  "protocol": "120 synchronized evaluation episodes combining real YOLO11n/ConvLSTM visual outputs and real AST INT8 ESC-50 audio outputs with simulated IoT sensor events and single-modality noise.",
+  "results": [
+    {
+      "detector": "Video_Only",
+      "episodes": 120,
+      "accuracy": 0.75,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1_score": 0.75,
+      "false_positive_rate": 0.25,
+      "tn": 45,
+      "fp": 15,
+      "fn": 15,
+      "tp": 45
+    },
+    {
+      "detector": "Audio_Only",
+      "episodes": 120,
+      "accuracy": 0.675,
+      "precision": 0.7059,
+      "recall": 0.6,
+      "f1_score": 0.6486,
+      "false_positive_rate": 0.25,
+      "tn": 45,
+      "fp": 15,
+      "fn": 24,
+      "tp": 36
+    },
+    {
+      "detector": "IoT_Sensor_Only",
+      "episodes": 120,
+      "accuracy": 0.75,
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1_score": 0.75,
+      "false_positive_rate": 0.25,
+      "tn": 45,
+      "fp": 15,
+      "fn": 15,
+      "tp": 45
+    },
+    {
+      "detector": "Multimodal_No_IoT",
+      "episodes": 120,
+      "accuracy": 0.9583,
+      "precision": 1.0,
+      "recall": 0.9167,
+      "f1_score": 0.9565,
+      "false_positive_rate": 0.0,
+      "tn": 60,
+      "fp": 0,
+      "fn": 5,
+      "tp": 55
+    },
+    {
+      "detector": "Multimodal_Adaptive_Fusion",
+      "episodes": 120,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "false_positive_rate": 0.0,
+      "tn": 60,
+      "fp": 0,
+      "fn": 0,
+      "tp": 60
+    }
+  ]
+}

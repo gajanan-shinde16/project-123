@@ -1,0 +1,57 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local environment overrides
+.env
+
+# Runtime data, logs, and SQLite databases
+logs/
+*.log
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Large downloaded model weights and caches (keep README/metadata)
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.bin
+models/*.safetensors
+models/*_openvino_model/
+models/hf_cache/
+models/torch_cache/
+models/ultralytics_config/
+*.pt
+*.pth
+*.onnx
+
+# Large raw/downloaded datasets (keep datasets/README.md and datasets/sample/)
+datasets/raw/
+datasets/downloads/
+datasets/coco*/
+datasets/esc50*/
+datasets/ucsd*/
+datasets/urbansound*/
+datasets/rwf2000*/
+
+# Generated runtime incident screenshots (keep sample or curated outputs)
+results/screenshots/
+results/runs/
+tmp/
+
+# OS / IDE artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

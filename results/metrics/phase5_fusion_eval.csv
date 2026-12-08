@@ -1,0 +1,6 @@
+detector,episodes,accuracy,precision,recall,f1_score,false_positive_rate,tn,fp,fn,tp
+Video_Only,120,0.75,0.75,0.75,0.75,0.25,45,15,15,45
+Audio_Only,120,0.675,0.7059,0.6,0.6486,0.25,45,15,24,36
+IoT_Sensor_Only,120,0.75,0.75,0.75,0.75,0.25,45,15,15,45
+Multimodal_No_IoT,120,0.9583,1.0,0.9167,0.9565,0.0,60,0,5,55
+Multimodal_Adaptive_Fusion,120,1.0,1.0,1.0,1.0,0.0,60,0,0,60

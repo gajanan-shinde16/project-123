@@ -1,0 +1,238 @@
+{
+  "hardware": {
+    "os_name": "Windows",
+    "os_version": "10.0.26340",
+    "architecture": "AMD64",
+    "processor": "12th Gen Intel(R) Core(TM) i3-1215U",
+    "physical_cores": 6,
+    "logical_cores": 8,
+    "total_ram_gb": 7.7,
+    "available_ram_gb": 2.04,
+    "project_disk_free_gb": 29.45,
+    "python_version": "3.13.7",
+    "compute_device": "cpu",
+    "cuda_available": false,
+    "cuda_device_name": null,
+    "onnxruntime_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "openvino_available": true
+  },
+  "packages": {
+    "PyTorch": {
+      "module": "torch",
+      "available": true,
+      "version": "2.15.0+cpu"
+    },
+    "TorchVision": {
+      "module": "torchvision",
+      "available": true,
+      "version": "0.29.2+cpu"
+    },
+    "TorchAudio": {
+      "module": "torchaudio",
+      "available": true,
+      "version": "2.11.1+cpu"
+    },
+    "Ultralytics YOLO": {
+      "module": "ultralytics",
+      "available": true,
+      "version": "8.4.225"
+    },
+    "OpenCV": {
+      "module": "cv2",
+      "available": true,
+      "version": "5.1.0"
+    },
+    "HuggingFace Transformers": {
+      "module": "transformers",
+      "available": true,
+      "version": "5.25.0"
+    },
+    "ONNX Runtime": {
+      "module": "onnxruntime",
+      "available": true,
+      "version": "1.32.0"
+    },
+    "OpenVINO": {
+      "module": "openvino",
+      "available": true,
+      "version": "2026.5.0-23836-f36b4c17f38-releases/2026/5"
+    },
+    "SoundDevice": {
+      "module": "sounddevice",
+      "available": true,
+      "version": "0.5.6"
+    },
+    "SoundFile": {
+      "module": "soundfile",
+      "available": true,
+      "version": "0.14.0"
+    },
+    "Librosa": {
+      "module": "librosa",
+      "available": true,
+      "version": "1.0.1"
+    },
+    "SciPy": {
+      "module": "scipy",
+      "available": true,
+      "version": "1.18.1"
+    },
+    "scikit-learn": {
+      "module": "sklearn",
+      "available": true,
+      "version": "1.9.1"
+    },
+    "Streamlit": {
+      "module": "streamlit",
+      "available": true,
+      "version": "1.68.0"
+    },
+    "Paho MQTT": {
+      "module": "paho.mqtt.client",
+      "available": true,
+      "version": "installed"
+    },
+    "PySerial": {
+      "module": "serial",
+      "available": true,
+      "version": "3.5"
+    },
+    "psutil": {
+      "module": "psutil",
+      "available": true,
+      "version": "7.2.2"
+    },
+    "PyYAML": {
+      "module": "yaml",
+      "available": true,
+      "version": "6.0.4"
+    },
+    "SQLite3 (stdlib)": {
+      "module": "sqlite3",
+      "available": true,
+      "version": "3.50.4"
+    }
+  },
+  "cameras": [
+    {
+      "index": 0,
+      "label": "Camera 0 (640x480)",
+      "width": 640,
+      "height": 480,
+      "reported_fps": -1.0,
+      "frame_readable": true,
+      "backend": "auto"
+    }
+  ],
+  "microphones": [
+    {
+      "index": 0,
+      "name": "Microsoft Sound Mapper - Input",
+      "host_api": "MME",
+      "max_input_channels": 2,
+      "default_samplerate": 44100,
+      "is_default": false
+    },
+    {
+      "index": 1,
+      "name": "Microphone Array (Realtek(R) Au",
+      "host_api": "MME",
+      "max_input_channels": 4,
+      "default_samplerate": 44100,
+      "is_default": true
+    },
+    {
+      "index": 4,
+      "name": "Primary Sound Capture Driver",
+      "host_api": "Windows DirectSound",
+      "max_input_channels": 2,
+      "default_samplerate": 44100,
+      "is_default": false
+    },
+    {
+      "index": 5,
+      "name": "Microphone Array (Realtek(R) Audio)",
+      "host_api": "Windows DirectSound",
+      "max_input_channels": 4,
+      "default_samplerate": 44100,
+      "is_default": false
+    },
+    {
+      "index": 9,
+      "name": "Microphone Array (Realtek(R) Audio)",
+      "host_api": "Windows WASAPI",
+      "max_input_channels": 2,
+      "default_samplerate": 48000,
+      "is_default": false
+    },
+    {
+      "index": 12,
+      "name": "PC Speaker (Realtek HD Audio output with SST)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 2,
+      "default_samplerate": 48000,
+      "is_default": false
+    },
+    {
+      "index": 13,
+      "name": "Microphone Array 1 (Realtek HD Audio Mic input with SST)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 2,
+      "default_samplerate": 48000,
+      "is_default": false
+    },
+    {
+      "index": 14,
+      "name": "Microphone Array 2 (Realtek HD Audio Mic input with SST)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 4,
+      "default_samplerate": 16000,
+      "is_default": false
+    },
+    {
+      "index": 15,
+      "name": "Stereo Mix (Realtek HD Audio Stereo input)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 2,
+      "default_samplerate": 48000,
+      "is_default": false
+    },
+    {
+      "index": 16,
+      "name": "Microphone (Realtek HD Audio Mic input)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 2,
+      "default_samplerate": 44100,
+      "is_default": false
+    },
+    {
+      "index": 19,
+      "name": "PC Speaker (Realtek HD Audio 2nd output with SST)",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 2,
+      "default_samplerate": 48000,
+      "is_default": false
+    },
+    {
+      "index": 22,
+      "name": "Headset (@System32\\drivers\\bthhfenum.sys,#2;%1 Hands-Free%0\r\n;(Airdopes 800))",
+      "host_api": "Windows WDM-KS",
+      "max_input_channels": 1,
+      "default_samplerate": 16000,
+      "is_default": false
+    }
+  ],
+  "ollama": {
+    "available": false,
+    "reason": "HTTPConnectionPool(host='127.0.0.1', port=11434): Max retries exceeded with url: /api/tags (Caused by ConnectTimeoutError(<HTTPConnection(host='127.0.0.1', port=11434) at 0x17bdd6fe270>, 'Connection to 127.0.0.1 timed out. (connect timeout=2.0)'))"
+  },
+  "telemetry": {
+    "cpu_percent": 37.2,
+    "system_ram_percent": 80.5,
+    "system_ram_used_gb": 6.2,
+    "process_rss_mb": 538.86
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "training_metadata": {
+    "dataset": "UCSD_Ped2_TrainOnly_SelfSupervised",
+    "sequence_length": 12,
+    "frame_size": [
+      64,
+      64
+    ],
+    "use_motion_channel": true,
+    "train_clips": 939,
+    "val_clips": 203,
+    "best_val_loss": 0.4037,
+    "best_val_acc": 0.8177,
+    "train_time_sec": 179.48,
+    "epochs": 6,
+    "calibrated_thresholds": {
+      "baseline_threshold": 0.042,
+      "convlstm_threshold": 0.2376,
+      "hybrid_threshold": 0.1496
+    }
+  },
+  "evaluation": [
+    {
+      "method": "OpticalFlow_Baseline",
+      "frames": 2010,
+      "threshold": 0.042,
+      "roc_auc": 0.8018,
+      "accuracy": 0.5363,
+      "precision": 0.942,
+      "recall": 0.463,
+      "f1_score": 0.6208,
+      "tn": 315,
+      "fp": 47,
+      "fn": 885,
+      "tp": 763,
+      "avg_latency_ms": 9.46,
+      "p95_latency_ms": 12.04,
+      "peak_rss_mb": 634.54
+    },
+    {
+      "method": "CNN_ConvLSTM",
+      "frames": 2010,
+      "threshold": 0.238,
+      "roc_auc": 0.8188,
+      "accuracy": 0.7965,
+      "precision": 0.8358,
+      "recall": 0.9357,
+      "f1_score": 0.8829,
+      "tn": 59,
+      "fp": 303,
+      "fn": 106,
+      "tp": 1542,
+      "avg_latency_ms": 9.18,
+      "p95_latency_ms": 20.78,
+      "peak_rss_mb": 634.54
+    },
+    {
+      "method": "Hybrid_Temporal",
+      "frames": 2010,
+      "threshold": 0.15,
+      "roc_auc": 0.845,
+      "accuracy": 0.8065,
+      "precision": 0.9048,
+      "recall": 0.8538,
+      "f1_score": 0.8786,
+      "tn": 214,
+      "fp": 148,
+      "fn": 241,
+      "tp": 1407,
+      "avg_latency_ms": 18.64,
+      "p95_latency_ms": 31.63,
+      "peak_rss_mb": 634.54
+    }
+  ]
+}

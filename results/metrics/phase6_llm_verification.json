@@ -1,0 +1,22 @@
+{
+  "ollama_availability": {
+    "available": false,
+    "reason": "HTTPConnectionPool(host='127.0.0.1', port=11434): Max retries exceeded with url: /api/tags (Caused by ConnectTimeoutError(<HTTPConnection(host='127.0.0.1', port=11434) at 0x1d218576a50>, 'Connection to 127.0.0.1 timed out. (connect timeout=2.0)'))",
+    "models": [],
+    "target_model_ready": false
+  },
+  "sample_output": {
+    "incident_id": "demo_break_in",
+    "summary": "Critical security incident (break in intrusion) detected at 2026-12-08 17:23:24 with fused confidence 0.93. Observed evidence: person (#1) inside Entryway Restricted Zone (dwell=2.5s); Audio 'glass_breaking' (Shatter, raw_prob=0.31); door_front (Front Door) OPEN: 1.0 bool.",
+    "explanation": "Flagged via adaptive multimodal fusion across visual, audio, iot [visual=0.88 (w=0.46), audio=0.81 (w=0.29), iot=0.95 (w=0.25)] within a 1.00s correlation span.",
+    "recommended_action": "Immediate live camera verification and operator intervention recommended; trigger audible alarm and prepare security dispatch if intrusion is confirmed.",
+    "used_llm": false,
+    "provider": "deterministic_fallback",
+    "model_name": "template_grounded",
+    "response_latency_ms": 0.15,
+    "generation_time_ms": 0.15,
+    "model_memory_mb": 0.0,
+    "grounded_evidence_count": 3,
+    "fallback_reason": "HTTPConnectionPool(host='127.0.0.1', port=11434): Max retries exceeded with url: /api/generate (Caused by NewConnectionError(\"HTTPConnection(host='127.0.0.1', port=11434): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it\"))"
+  }
+}

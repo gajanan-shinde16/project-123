@@ -1,0 +1,86 @@
+{
+  "dataset": "ESC-50 (zero-shot AudioSet AST mapping)",
+  "model_id": "MIT/ast-finetuned-audioset-10-10-0.4593",
+  "documented_limitations": "ESC-50 contains glass_breaking, siren, clock_alarm, car_horn, and normal environmental classes, but lacks dedicated screaming, shouting, and gunshot classes; those AudioSet categories are supported by the pretrained AST head but excluded from ESC-50 ground-truth scoring.",
+  "runtime_comparison_slice": [
+    {
+      "runtime": "pytorch_cpu",
+      "clips_evaluated": 24,
+      "multiclass_accuracy": 0.9167,
+      "multiclass_macro_precision": 0.9643,
+      "multiclass_macro_recall": 0.9167,
+      "multiclass_macro_f1": 0.9308,
+      "binary_alert_accuracy": 0.9167,
+      "binary_alert_precision": 1.0,
+      "binary_alert_recall": 0.8333,
+      "binary_alert_f1": 0.9091,
+      "avg_latency_ms": 3296.39,
+      "p95_latency_ms": 3388.75,
+      "peak_rss_mb": 767.17
+    },
+    {
+      "runtime": "pytorch_int8",
+      "clips_evaluated": 24,
+      "multiclass_accuracy": 0.9167,
+      "multiclass_macro_precision": 0.9643,
+      "multiclass_macro_recall": 0.9167,
+      "multiclass_macro_f1": 0.9308,
+      "binary_alert_accuracy": 0.9167,
+      "binary_alert_precision": 1.0,
+      "binary_alert_recall": 0.8333,
+      "binary_alert_f1": 0.9091,
+      "avg_latency_ms": 1991.15,
+      "p95_latency_ms": 2128.9,
+      "peak_rss_mb": 965.19
+    }
+  ],
+  "full_evaluation": {
+    "runtime": "pytorch_int8",
+    "clips_evaluated": 160,
+    "multiclass_accuracy": 0.9,
+    "multiclass_macro_precision": 0.9583,
+    "multiclass_macro_recall": 0.8875,
+    "multiclass_macro_f1": 0.9111,
+    "binary_alert_accuracy": 0.9,
+    "binary_alert_precision": 1.0,
+    "binary_alert_recall": 0.8,
+    "binary_alert_f1": 0.8889,
+    "avg_latency_ms": 1922.82,
+    "p95_latency_ms": 2126.28,
+    "peak_rss_mb": 1176.41
+  },
+  "confusion_matrix": {
+    "labels": [
+      "glass_breaking",
+      "siren",
+      "alarm",
+      "normal_environment"
+    ],
+    "matrix": [
+      [
+        18,
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        20,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        26,
+        14
+      ],
+      [
+        0,
+        0,
+        0,
+        80
+      ]
+    ]
+  }
+}

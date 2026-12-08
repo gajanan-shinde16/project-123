@@ -1,0 +1,4 @@
+runtime,clips_evaluated,multiclass_accuracy,multiclass_macro_precision,multiclass_macro_recall,multiclass_macro_f1,binary_alert_accuracy,binary_alert_precision,binary_alert_recall,binary_alert_f1,avg_latency_ms,p95_latency_ms,peak_rss_mb
+pytorch_cpu,24,0.9167,0.9643,0.9167,0.9308,0.9167,1.0,0.8333,0.9091,3296.39,3388.75,767.17
+pytorch_int8,24,0.9167,0.9643,0.9167,0.9308,0.9167,1.0,0.8333,0.9091,1991.15,2128.9,965.19
+pytorch_int8,160,0.9,0.9583,0.8875,0.9111,0.9,1.0,0.8,0.8889,1922.82,2126.28,1176.41

@@ -1,0 +1,57 @@
+{
+  "hardware": {
+    "os_name": "Windows",
+    "os_version": "10.0.26340",
+    "architecture": "AMD64",
+    "processor": "12th Gen Intel(R) Core(TM) i3-1215U",
+    "physical_cores": 6,
+    "logical_cores": 8,
+    "total_ram_gb": 7.7,
+    "available_ram_gb": 1.52,
+    "project_disk_free_gb": 20.62,
+    "python_version": "3.13.7",
+    "compute_device": "cpu",
+    "cuda_available": false,
+    "cuda_device_name": null,
+    "onnxruntime_providers": [
+      "AzureExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "openvino_available": true
+  },
+  "model_sizes_mb": {
+    "yolo11n_pt_mb": 5.35,
+    "yolo11n_onnx_mb": 10.15,
+    "yolo11n_openvino_mb": 10.33,
+    "convlstm_ckpt_mb": 0.76,
+    "ast_hf_cache_mb": 330.38
+  },
+  "peak_process_rss_mb": 1107.43,
+  "avg_cpu_percent": 80.7,
+  "stage_benchmarks": [
+    {
+      "component": "YOLO11n_ONNX_Vision",
+      "avg_ms": 52.64,
+      "p95_ms": 58.81,
+      "effective_fps": 19.0
+    },
+    {
+      "component": "Temporal_Baseline_ConvLSTM",
+      "avg_ms": 23.17,
+      "p95_ms": 55.89,
+      "effective_fps": 43.17
+    },
+    {
+      "component": "AST_INT8_Audio_Window",
+      "avg_ms": 2466.32,
+      "p95_ms": 2685.77,
+      "effective_fps": 0.41
+    },
+    {
+      "component": "EndToEnd_Video_Temporal_Fusion_PerFrame",
+      "avg_ms": 155.25,
+      "p95_ms": 154.46,
+      "effective_fps": 6.44
+    }
+  ]
+}

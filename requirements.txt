@@ -1,0 +1,38 @@
+# Core Deep Learning & Edge Runtimes
+torch==2.15.0
+torchvision==0.29.2
+torchaudio==2.11.1
+onnx==1.23.2
+onnxslim==0.1.99
+onnxruntime==1.32.0
+openvino==2026.5.0
+
+# Computer Vision & Object Tracking (Modules 1-3)
+ultralytics==8.4.225
+lap==0.5.14
+opencv-python==5.1.0.95
+
+# Audio Spectrogram Transformer & Signal Processing (Module 4)
+transformers==5.25.0
+sounddevice==0.5.6
+soundfile==0.14.0
+librosa==1.0.1
+
+# Data Science, Metrics & Visualization (Modules 5, 9, Evaluation)
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+pandas==3.1.2
+matplotlib==3.11.2
+
+# IoT, Dashboard, Config & Utilities (Modules 6-10)
+streamlit==1.68.0
+paho-mqtt==2.2.0
+pyserial==3.5
+psutil==7.2.2
+PyYAML==6.0.4
+python-dotenv==1.2.4
+requests==2.34.2
+
+# Testing
+pytest==9.2.0

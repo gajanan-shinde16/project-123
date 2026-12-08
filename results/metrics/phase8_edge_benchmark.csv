@@ -1,0 +1,5 @@
+component,avg_ms,p95_ms,effective_fps
+YOLO11n_ONNX_Vision,52.64,58.81,19.0
+Temporal_Baseline_ConvLSTM,23.17,55.89,43.17
+AST_INT8_Audio_Window,2466.32,2685.77,0.41
+EndToEnd_Video_Temporal_Fusion_PerFrame,155.25,154.46,6.44

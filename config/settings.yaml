@@ -1,0 +1,66 @@
+project:
+  name: "AI-Powered Intelligent Multimodal Surveillance System"
+  version: "0.1.0"
+  seed: 42
+
+paths:
+  database: "data/surveillance.db"
+  logs_dir: "logs"
+  models_dir: "models"
+  datasets_dir: "datasets"
+  results_dir: "results"
+  screenshots_dir: "results/screenshots"
+
+edge:
+  device_preference: "auto" # auto | cpu | cuda
+  telemetry_interval_sec: 1.0
+  max_queue_size: 2
+
+video:
+  source_type: "webcam" # webcam | video_file | rtsp
+  camera_index: 0
+  camera_backend: "auto" # auto | dshow | msmf
+  video_file_path: ""
+  rtsp_url: ""
+  frame_width: 640
+  frame_height: 480
+  target_fps: 15
+  frame_skip: 1
+  reconnect_delay_sec: 2.0
+  restricted_zones:
+    - name: "Entryway Restricted Zone"
+      enabled: true
+      polygon:
+        - [0.15, 0.25]
+        - [0.85, 0.25]
+        - [0.85, 0.90]
+        - [0.15, 0.90]
+
+audio:
+  enabled: true
+  input_device_index: null # null uses system default; set integer index to switch inbuilt/USB mic
+  input_device_name: "" # optional substring match fallback if index changes
+  sample_rate: 16000
+  channels: 1
+  window_seconds: 3.0
+  hop_seconds: 4.0
+  min_rms_energy: 0.012
+
+iot:
+  enabled: true
+  mode: "simulated" # simulated | mqtt | serial
+  mqtt_topic_prefix: "surveillance/home/sensors"
+  serial_port: ""
+  serial_baud: 115200
+  poll_interval_sec: 1.0
+
+fusion:
+  correlation_window_sec: 5.0
+  alert_cooldown_sec: 10.0
+
+alerts:
+  dashboard_enabled: true
+  sound_enabled: true
+  email_enabled: false
+  save_screenshots: true
+  max_in_memory_alerts: 200

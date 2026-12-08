@@ -1,0 +1,73 @@
+yolo:
+  model_name: "yolo11n"
+  model_path: "models/yolo11n.pt"
+  onnx_path: "models/yolo11n.onnx"
+  openvino_dir: "models/yolo11n_openvino_model"
+  runtime: "auto" # auto | onnx | openvino | pytorch
+  imgsz: 416 # 320, 416, or 640; 416 balances high CPU FPS with good detection accuracy
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  tracker: "bytetrack.yaml"
+  min_track_frames: 2
+  target_classes:
+    - person
+    - bicycle
+    - car
+    - motorcycle
+    - bus
+    - truck
+    - backpack
+    - suitcase
+    - knife
+
+temporal:
+  baseline_enabled: true
+  convlstm_enabled: true
+  convlstm_live_enabled: false # Disabled by default on live webcam (UCSD Ped2 domain shift causes false alerts); toggleable in sidebar
+  convlstm_checkpoint: "models/convlstm_anomaly.pt"
+  sequence_length: 12
+  frame_size: [64, 64]
+  convlstm_stride: 4
+  running_speed_norm_threshold: 1.35
+  motion_speed_threshold: 45.0
+  sudden_motion_zscore: 2.5
+  dwell_time_threshold_sec: 8.0
+  anomaly_threshold: 0.55
+
+audio_ast:
+  model_id: "MIT/ast-finetuned-audioset-10-10-0.4593"
+  runtime: "quantized_int8" # auto | pytorch | quantized_int8 (verified 40% faster on CPU with identical 0.9308 slice F1)
+  onnx_path: "models/ast_audioset.onnx"
+  top_k: 5
+  default_confidence_threshold: 0.18
+  per_category_thresholds:
+    screaming: 0.15
+    shouting: 0.16
+    glass_breaking: 0.15
+    siren: 0.18
+    alarm: 0.18
+    gunshot: 0.20
+
+fusion:
+  base_weights:
+    visual: 0.45
+    audio: 0.30
+    iot: 0.25
+  adaptive_weighting: true
+  single_modality_cap: 0.72
+  incident_threshold: 0.45
+  severity_thresholds:
+    low: 0.30
+    medium: 0.48
+    high: 0.68
+    critical: 0.84
+
+llm:
+  enabled: true
+  provider: "ollama"
+  model: "qwen2.5:1.5b"
+  host: "http://127.0.0.1:11434"
+  timeout_sec: 20
+  keep_alive: "60s"
+  temperature: 0.1
+  max_tokens: 180
