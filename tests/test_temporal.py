@@ -11,6 +11,7 @@ import torch
 from modules.common import load_config
 from modules.temporal import (
     CNNConvLSTMAnomalyNet,
+    PoseAnomalyAnalyzer,
     SequenceClipBuilder,
     TemporalAnomalyDetector,
     TemporalMotionFeatures,
@@ -128,3 +129,60 @@ def test_video_processor_with_temporal_enabled() -> None:
     res = processor.process_single_frame(frame, timestamp=1.0)
     assert res.temporal_result is not None
     assert 0.0 <= res.temporal_result.combined_score <= 1.0
+
+
+def _make_coco17(points: dict[int, tuple[float, float]]) -> tuple[np.ndarray, np.ndarray]:
+    xy = np.zeros((1, 17, 2), dtype=np.float32)
+    cf = np.zeros((1, 17), dtype=np.float32)
+    for k, (x, y) in points.items():
+        xy[0, k] = [x, y]
+        cf[0, k] = 0.90
+    return xy, cf
+
+
+def test_pose_analyzer_fall_upper_body_and_wrist_surge() -> None:
+    pose = PoseAnomalyAnalyzer(enabled=True, pose_stride=1, fall_torso_angle_deg=52.0, wrist_surge_norm=2.5)
+
+    # 1. Close-up webcam upper-body only (no hips visible) must NOT trigger fall
+    xy_ub, cf_ub = _make_coco17({5: (220, 260), 6: (340, 260), 9: (210, 380), 10: (350, 380)})
+    r_ub = pose.evaluate_keypoints([(150, 120, 420, 470)], xy_ub, cf_ub, (480, 640), timestamp=1.0)
+    assert r_ub.posture_summary == "upper_body"
+    assert r_ub.fall_detected is False
+
+    # 2. Rapid wrist surge on upper-body webcam across 2 pose ticks
+    xy_s1, cf_s1 = _make_coco17({5: (220, 260), 6: (340, 260), 9: (210, 380), 10: (350, 120)})
+    pose.evaluate_keypoints([(150, 120, 420, 470)], xy_s1, cf_s1, (480, 640), timestamp=1.2)
+    xy_s2, cf_s2 = _make_coco17({5: (220, 260), 6: (340, 260), 9: (210, 380), 10: (560, 40)})
+    r_s2 = pose.evaluate_keypoints([(150, 120, 420, 470)], xy_s2, cf_s2, (480, 640), timestamp=1.4)
+    assert r_s2.surge_detected is True
+
+    # 3. Upright full body -> upright, then horizontal collapse -> fall_detected
+    pose.reset()
+    xy_up, cf_up = _make_coco17({
+        5: (290, 120), 6: (330, 120),
+        11: (292, 230), 12: (328, 230),
+        15: (292, 380), 16: (328, 380),
+    })
+    r_up = pose.evaluate_keypoints([(260, 80, 360, 400)], xy_up, cf_up, (480, 640), timestamp=2.0)
+    assert r_up.posture_summary == "upright"
+    assert r_up.fall_detected is False
+
+    xy_fall, cf_fall = _make_coco17({
+        5: (180, 355), 6: (185, 375),
+        11: (305, 365), 12: (308, 382),
+        15: (420, 370), 16: (425, 385),
+    })
+    pose.evaluate_keypoints([(150, 320, 440, 420)], xy_fall, cf_fall, (480, 640), timestamp=2.3)
+    r_fall = pose.evaluate_keypoints([(150, 320, 440, 420)], xy_fall, cf_fall, (480, 640), timestamp=2.6)
+    assert r_fall.fall_detected is True
+    assert r_fall.posture_summary == "fallen"
+
+
+def test_temporal_detector_warmup_suppresses_early_sudden_motion() -> None:
+    detector = TemporalAnomalyDetector(convlstm_enabled=False, calibration_warmup_sec=5.0)
+    static = np.full((240, 320, 3), 40, dtype=np.uint8)
+    for i in range(10):
+        detector.analyze(static, timestamp=i * 0.2)
+    burst = np.full((240, 320, 3), 220, dtype=np.uint8)
+    res = detector.analyze(burst, timestamp=2.2)
+    assert not any(ev.event_type == "sudden_movement" for ev in res.events)

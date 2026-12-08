@@ -19,6 +19,7 @@ from modules.temporal.feature_extractor import (
     SequenceClipBuilder,
     TemporalMotionFeatures,
 )
+from modules.temporal.pose_analyzer import PoseAnalysisResult, PoseAnomalyAnalyzer
 
 if TYPE_CHECKING:
     from modules.video.object_detection import Detection, ZoneIntrusionEvent
@@ -53,6 +54,7 @@ class TemporalAnalysisResult:
     inference_ms: float
     convlstm_trained: bool
     score_history: list[dict[str, float | None]]
+    pose_result: PoseAnalysisResult | None = None
 
 
 class TemporalAnomalyDetector:
@@ -72,6 +74,8 @@ class TemporalAnomalyDetector:
         dwell_time_threshold_sec: float = 8.0,
         anomaly_threshold: float = 0.55,
         history_len: int = 300,
+        calibration_warmup_sec: float = 0.0,
+        pose_analyzer: PoseAnomalyAnalyzer | None = None,
     ) -> None:
         self.baseline_enabled = bool(baseline_enabled)
         self.convlstm_enabled = bool(convlstm_enabled)
@@ -82,6 +86,8 @@ class TemporalAnomalyDetector:
         self.sudden_motion_zscore = float(sudden_motion_zscore)
         self.dwell_time_threshold_sec = float(dwell_time_threshold_sec)
         self.anomaly_threshold = float(anomaly_threshold)
+        self.calibration_warmup_sec = max(0.0, float(calibration_warmup_sec))
+        self.pose_analyzer = pose_analyzer
 
         self._motion_extractor = TemporalMotionFeatures()
         self._clip_builder = SequenceClipBuilder(sequence_length=sequence_length, frame_size=frame_size)
@@ -91,6 +97,7 @@ class TemporalAnomalyDetector:
 
         self._running_streaks: dict[int, int] = {}
         self._frame_counter = 0
+        self._warmup_start_ts: float | None = None
         self._last_convlstm_score: float | None = None
         self._warned_untrained = False
         self._score_history: deque[dict[str, float | None]] = deque(maxlen=max(20, history_len))
@@ -115,6 +122,8 @@ class TemporalAnomalyDetector:
             sudden_motion_zscore=float(t_cfg.get("sudden_motion_zscore", 2.5)),
             dwell_time_threshold_sec=float(t_cfg.get("dwell_time_threshold_sec", 8.0)),
             anomaly_threshold=float(t_cfg.get("anomaly_threshold", 0.55)),
+            calibration_warmup_sec=float(t_cfg.get("calibration_warmup_sec", 4.0)),
+            pose_analyzer=PoseAnomalyAnalyzer.from_config(settings, model_cfg, project_root),
         )
 
     def load_convlstm(self) -> bool:
@@ -162,8 +171,11 @@ class TemporalAnomalyDetector:
         """Reset sliding buffers, streaks, and score history."""
         self._motion_extractor.reset()
         self._clip_builder.reset()
+        if self.pose_analyzer is not None:
+            self.pose_analyzer.reset()
         self._running_streaks.clear()
         self._frame_counter = 0
+        self._warmup_start_ts = None
         self._last_convlstm_score = None
         self._score_history.clear()
 
@@ -178,6 +190,9 @@ class TemporalAnomalyDetector:
         ts = timestamp if timestamp is not None else time.time()
         t0 = time.perf_counter()
         self._frame_counter += 1
+        if self._warmup_start_ts is None:
+            self._warmup_start_ts = ts
+        is_warming_up = self.calibration_warmup_sec > 0.0 and (ts - self._warmup_start_ts) < self.calibration_warmup_sec
 
         metrics = self._motion_extractor.extract(
             frame=frame,
@@ -226,7 +241,7 @@ class TemporalAnomalyDetector:
                     if self._running_streaks[tid] == 0:
                         del self._running_streaks[tid]
 
-            if metrics.sudden_motion_zscore >= self.sudden_motion_zscore and metrics.motion_energy >= 0.08:
+            if not is_warming_up and metrics.sudden_motion_zscore >= self.sudden_motion_zscore and metrics.motion_energy >= 0.08:
                 conf = min(0.92, 0.50 + 0.15 * min(3.0, metrics.sudden_motion_zscore - self.sudden_motion_zscore + 1.0))
                 events.append(
                     TemporalEvent(
@@ -260,6 +275,43 @@ class TemporalAnomalyDetector:
                         source="kinematic_baseline",
                     )
                 )
+
+        pose_res: PoseAnalysisResult | None = None
+        if self.pose_analyzer is not None and self.pose_analyzer.enabled:
+            pose_res = self.pose_analyzer.analyze(frame=frame, detections=detections, timestamp=ts)
+            if pose_res is not None:
+                baseline_score = round(max(baseline_score, pose_res.pose_score), 4)
+                for p_obs in pose_res.poses:
+                    if p_obs.is_fall:
+                        events.append(
+                            TemporalEvent(
+                                timestamp=ts,
+                                event_type="pose_fall_detected",
+                                score=max(pose_res.pose_score, 0.72),
+                                confidence=round(min(0.95, 0.70 + (p_obs.torso_angle_deg or 60.0) / 360.0), 4),
+                                description=(
+                                    f"Human fall / horizontal collapse detected (track #{p_obs.track_id}, "
+                                    f"torso={p_obs.torso_angle_deg or 0.0:.0f}deg)"
+                                ),
+                                track_id=p_obs.track_id,
+                                source="yolo_pose",
+                            )
+                        )
+                    elif p_obs.is_surge:
+                        events.append(
+                            TemporalEvent(
+                                timestamp=ts,
+                                event_type="pose_aggression_surge",
+                                score=max(pose_res.pose_score, 0.62),
+                                confidence=round(min(0.90, 0.58 + 0.06 * p_obs.wrist_speed_norm), 4),
+                                description=(
+                                    f"Rapid arm/upper-body surge detected (track #{p_obs.track_id}, "
+                                    f"wrist_speed={p_obs.wrist_speed_norm:.1f}/s)"
+                                ),
+                                track_id=p_obs.track_id,
+                                source="yolo_pose",
+                            )
+                        )
 
         # Tier 2: Trained CNN-ConvLSTM inference (never run untrained weights as fake anomaly score)
         convlstm_score: float | None = None
@@ -298,6 +350,7 @@ class TemporalAnomalyDetector:
             {
                 "timestamp": ts,
                 "baseline_score": baseline_score,
+                "pose_score": pose_res.pose_score if pose_res is not None else None,
                 "convlstm_score": convlstm_score,
                 "combined_score": combined_score,
             }
@@ -314,4 +367,5 @@ class TemporalAnomalyDetector:
             inference_ms=inference_ms,
             convlstm_trained=self.convlstm_trained,
             score_history=list(self._score_history),
+            pose_result=pose_res,
         )

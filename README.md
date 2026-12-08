@@ -5,9 +5,9 @@ Research implementation of *"A Comprehensive Survey of Real-Time Surveillance Ar
 ## Architecture Highlights
 
 - **Selectable Live Inputs**: Switch between built-in and external USB webcams and microphones, video files, or RTSP streams.
-- **Fast Vision Pipeline**: `YOLO11n` with optional ONNX Runtime / OpenVINO CPU acceleration + ByteTrack object tracking + configurable restricted-zone rules.
-- **Dual-Tier Temporal Analysis**: Fast real-time kinematic/motion-energy baseline paired with a lightweight CNN + ConvLSTM sequence anomaly model.
-- **Audio Event Detection**: Pretrained Audio Spectrogram Transformer (`MIT/ast-finetuned-audioset-10-10-0.4593`) on sliding log-Mel windows.
+- **Fast Vision Pipeline**: `YOLO11n` with automatic ONNX Runtime CPU acceleration + ByteTrack object tracking, smooth `frame_skip` detection carry-forward, bbox-overlap restricted-zone rules (`overlap` or `footpoint`), and live `yolo11n`/`yolo11s` + `320`/`416`/`640` + interactive zone boundary controls.
+- **Pose + Dual-Tier Temporal Analysis**: Fast optical-flow/kinematic baseline (with `4.0 s` live calibration warmup), strided `YOLO11n-pose` (`imgsz=320`, PyTorch backend to avoid dual-ORT thread contention) for fall collapse and rapid wrist-surge detection, plus optional UCSD Ped2 CNN-ConvLSTM (`convlstm_live_enabled: false` by default).
+- **Audio Event Detection**: Pretrained Audio Spectrogram Transformer (`MIT/ast-finetuned-audioset-10-10-0.4593`, Dynamic INT8) with `<1 ms` RMS + burst/crest/high-band acoustic pre-filter and auto-selected subprocess worker isolation (`>=10 GB` RAM hosts) or low-footprint threaded mode.
 - **IoT & Adaptive Multimodal Fusion**: Simulated + Arduino/ESP32-ready (MQTT / Serial) IoT integration combined via adaptive reliability-weighted timestamp fusion.
 - **Grounded Local LLM + Dashboard**: Local Ollama contextual reasoning (with deterministic fallback), SQLite incident logging, and a 6-page Streamlit dashboard.
 
@@ -73,3 +73,4 @@ pytest tests\ -v
 - [x] **Phase 7**: SQLite database, dashboard alerts & 6-page Streamlit UI (`modules/database/`, `modules/alerts/`, `modules/analytics/`, `modules/engine.py`, `app.py`, `dashboard/`, `31/31` tests + all 6 Streamlit pages verified via `AppTest`)
 - [x] **Phase 8**: Experimental evaluation, ablation benchmarks & graphs (`COCO128` ONNX `mAP50=0.5926` at `32.09 FPS` vs PyTorch-640 `mAP50=0.6777` at `9.93 FPS`; full edge pipeline peak RSS `1,107.4 MB`, report at `results/reports/evaluation_report.md`)
 - [x] **Phase 9**: End-to-end validation, failure-mode testing & final IEEE documentation (`docs/architecture.md`, `docs/implementation.md`, `docs/experimental_setup.md`, `33/33` tests + all 6 Streamlit pages verified)
+- [x] **Phase 10 (Live Speed, Zone & Pose Upgrade)**: Added bbox-overlap restricted-zone detection + interactive UI bounds/variant/resolution controls, `<1 ms` acoustic transient pre-filter + RAM-aware AST worker process isolation, `4.0 s` live baseline calibration warmup, and strided `YOLO11n-pose` fall/wrist-surge detection (`37/37` tests passing; verified live on `i3-1215U` at `21.1 FPS / 22.4 ms` video+pose and `11.2–21.0 FPS / 25.8–27.0 ms` multimodal vs prior `14.1 FPS / 34.7 ms` and `8.9 FPS / 75.7 ms`)

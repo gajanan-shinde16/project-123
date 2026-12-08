@@ -6,6 +6,7 @@ from modules.audio.ast_classifier import (
     AudioEvent,
     AudioMonitor,
     SECURITY_AUDIOSET_MAP,
+    compute_acoustic_activity,
 )
 from modules.audio.audio_capture import (
     AudioCapture,
@@ -25,6 +26,7 @@ __all__ = [
     "AudioMonitor",
     "AudioSourceConfig",
     "SECURITY_AUDIOSET_MAP",
+    "compute_acoustic_activity",
     "compute_log_mel_spectrogram",
     "list_clean_microphones",
     "load_audio_file_chunks",

@@ -49,7 +49,7 @@ class SurveillanceEngine:
         self.reasoner = IncidentReasoner.from_app_config(config)
         self.alerts = AlertManager.from_app_config(config)
         self._profiler = EdgeProfiler()
-        self.mjpeg_server = MJPEGStreamServer(self._get_latest_annotated_frame, max_fps=20.0)
+        self.mjpeg_server = MJPEGStreamServer(self._get_latest_annotated_frame, max_fps=30.0)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()

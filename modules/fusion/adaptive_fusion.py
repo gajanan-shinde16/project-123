@@ -101,10 +101,14 @@ class AdaptiveMultimodalFusion:
             return "break_in_intrusion"
         if "restricted_zone_entry" in cats and ("iot_door_contact" in cats or "iot_pir" in cats):
             return "unauthorized_entry"
+        if "pose_fall_detected" in cats:
+            return "human_fall_emergency"
         if "gunshot" in cats or "screaming" in cats or "shouting" in cats:
             return "distress_or_acoustic_emergency"
         if "restricted_zone_entry" in cats:
             return "restricted_zone_entry"
+        if "pose_aggression_surge" in cats:
+            return "suspicious_physical_activity"
         if "prolonged_running" in cats or "sudden_movement" in cats or "unusual_zone_movement" in cats:
             return "unusual_movement_anomaly"
         if any(a.modality == "audio" for a in alerts):

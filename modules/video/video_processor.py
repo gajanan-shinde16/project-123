@@ -91,6 +91,8 @@ class VideoProcessor:
         self.detector.load()
         if self.temporal_detector is not None:
             self.temporal_detector.load_convlstm()
+            if self.temporal_detector.pose_analyzer is not None and self.temporal_detector.pose_analyzer.enabled:
+                self.temporal_detector.pose_analyzer.load()
         self._stop_event.clear()
         self._capture.start()
         self._thread = threading.Thread(target=self._process_loop, name="VideoProcessorThread", daemon=True)
@@ -116,6 +118,10 @@ class VideoProcessor:
             self._fps_timestamps.clear()
         self._capture.switch_source(new_config)
         logger.info("Switched video source to type=%s index=%s", new_config.source_type, new_config.camera_index)
+
+    def set_frame_skip(self, frame_skip: int) -> None:
+        """Update YOLO frame skip factor dynamically without restarting camera capture."""
+        self.frame_skip = max(1, int(frame_skip))
 
     def get_latest(self) -> ProcessedFrameResult | None:
         """Return the latest processed frame snapshot in a thread-safe manner."""
@@ -168,7 +174,13 @@ class VideoProcessor:
             self._recent_zone_events.extend(det_res.zone_events)
             fps = self._compute_fps_unlocked()
         status_note = f"Anomaly:{temp_res.combined_score:.2f}" if temp_res is not None else ""
+        if temp_res is not None and temp_res.pose_result is not None and temp_res.pose_result.persons_analyzed > 0:
+            status_note = f"{status_note} | Pose:{temp_res.pose_result.posture_summary}"
         annotated = self.detector.draw_annotations(frame, det_res, fps=fps, status_text=status_note)
+        if temp_res is not None and temp_res.pose_result is not None:
+            from modules.temporal.pose_analyzer import PoseAnomalyAnalyzer
+
+            annotated = PoseAnomalyAnalyzer.draw_pose_overlay(annotated, temp_res.pose_result)
         telemetry = self._profiler.sample()
         return ProcessedFrameResult(
             timestamp=ts,
@@ -199,7 +211,48 @@ class VideoProcessor:
                 continue
 
             if pkt.frame_id % self.frame_skip != 0:
-                self._last_processed_frame_id = pkt.frame_id
+                with self._lock:
+                    prev_res = self._latest_result
+                    self._last_processed_frame_id = pkt.frame_id
+                if prev_res is not None:
+                    now = time.perf_counter()
+                    carried_det = DetectionResult(
+                        timestamp=pkt.timestamp,
+                        detections=prev_res.detection_result.detections,
+                        zone_events=[],
+                        inference_ms=prev_res.detection_result.inference_ms,
+                        runtime_backend=prev_res.detection_result.runtime_backend,
+                    )
+                    with self._lock:
+                        self._fps_timestamps.append(now)
+                        fps = self._compute_fps_unlocked()
+                    status_note = (
+                        f"{self._capture.status} | Anomaly:{prev_res.temporal_result.combined_score:.2f}"
+                        if prev_res.temporal_result is not None
+                        else self._capture.status
+                    )
+                    annotated = self.detector.draw_annotations(
+                        pkt.frame,
+                        carried_det,
+                        fps=fps,
+                        status_text=status_note,
+                    )
+                    bundle = ProcessedFrameResult(
+                        timestamp=pkt.timestamp,
+                        frame_id=pkt.frame_id,
+                        raw_frame=pkt.frame,
+                        annotated_frame=annotated,
+                        detection_result=carried_det,
+                        fps=round(fps, 2),
+                        pipeline_ms=prev_res.pipeline_ms,
+                        telemetry=prev_res.telemetry,
+                        stream_status=self._capture.status,
+                        stream_error=self._capture.last_error,
+                        temporal_result=prev_res.temporal_result,
+                    )
+                    with self._lock:
+                        self._latest_result = bundle
+                time.sleep(0.002)
                 continue
 
             t0 = time.perf_counter()
@@ -228,12 +281,18 @@ class VideoProcessor:
                 if temp_res is not None
                 else self._capture.status
             )
+            if temp_res is not None and temp_res.pose_result is not None and temp_res.pose_result.persons_analyzed > 0:
+                status_note = f"{status_note} | Pose:{temp_res.pose_result.posture_summary}"
             annotated = self.detector.draw_annotations(
                 pkt.frame,
                 det_res,
                 fps=fps,
                 status_text=status_note,
             )
+            if temp_res is not None and temp_res.pose_result is not None:
+                from modules.temporal.pose_analyzer import PoseAnomalyAnalyzer
+
+                annotated = PoseAnomalyAnalyzer.draw_pose_overlay(annotated, temp_res.pose_result)
             telemetry = self._profiler.sample()
             bundle = ProcessedFrameResult(
                 timestamp=pkt.timestamp,

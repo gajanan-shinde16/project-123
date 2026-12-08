@@ -16,12 +16,20 @@ from modules.temporal.feature_extractor import (
     SequenceClipBuilder,
     TemporalMotionFeatures,
 )
+from modules.temporal.pose_analyzer import (
+    PoseAnalysisResult,
+    PoseAnomalyAnalyzer,
+    PoseObservation,
+)
 
 __all__ = [
     "CNNConvLSTMAnomalyNet",
     "ConvLSTM",
     "ConvLSTMCell",
     "MotionMetrics",
+    "PoseAnalysisResult",
+    "PoseAnomalyAnalyzer",
+    "PoseObservation",
     "SequenceClipBuilder",
     "SpatialCNNEncoder",
     "TemporalAnalysisResult",

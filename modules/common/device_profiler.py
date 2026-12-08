@@ -5,11 +5,17 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+import threading
 import time
 from dataclasses import asdict, dataclass
 from typing import Any
 
 import psutil
+
+_CPU_CACHE_LOCK = threading.Lock()
+_CPU_LAST_TS = 0.0
+_CPU_LAST_PCT = 0.0
+psutil.cpu_percent(interval=None)
 
 
 @dataclass(frozen=True)
@@ -213,26 +219,25 @@ class EdgeProfiler:
 
     def __init__(self) -> None:
         self._process = psutil.Process(os.getpid())
-        # Prime cpu_percent so subsequent readings are non-blocking deltas
-        psutil.cpu_percent(interval=None)
         self._process.cpu_percent(interval=None)
         self._peak_rss_mb = 0.0
-        self._last_cpu_ts = 0.0
-        self._last_cpu_pct = 0.0
 
     def sample(self) -> DeviceTelemetry:
-        """Capture current system CPU/RAM and process RSS footprint."""
+        """Capture current system CPU/RAM and process RSS footprint without cross-instance timer reset."""
+        global _CPU_LAST_TS, _CPU_LAST_PCT
         now = time.time()
-        if (now - self._last_cpu_ts) >= 0.8:
-            self._last_cpu_pct = round(psutil.cpu_percent(interval=None), 1)
-            self._last_cpu_ts = now
+        with _CPU_CACHE_LOCK:
+            if (now - _CPU_LAST_TS) >= 0.8:
+                _CPU_LAST_PCT = round(psutil.cpu_percent(interval=None), 1)
+                _CPU_LAST_TS = now
+            cpu_pct = _CPU_LAST_PCT
         vm = psutil.virtual_memory()
         rss_mb = self._process.memory_info().rss / (1024**2)
         if rss_mb > self._peak_rss_mb:
             self._peak_rss_mb = rss_mb
         return DeviceTelemetry(
             timestamp=now,
-            cpu_percent=self._last_cpu_pct,
+            cpu_percent=cpu_pct,
             system_ram_percent=round(vm.percent, 1),
             system_ram_used_gb=round(vm.used / (1024**3), 2),
             process_rss_mb=round(rss_mb, 2),

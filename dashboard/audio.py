@@ -96,7 +96,7 @@ def render_audio_page(engine: Any) -> None:
             chunks = load_audio_file_chunks(dest, target_sr=16000)
             results = []
             for ch in chunks:
-                r = engine.audio.classifier.classify_chunk(ch, skip_silence_gate=True)
+                r = engine.audio.classify_chunk(ch, skip_silence_gate=True, skip_acoustic_prefilter=True)
                 engine.db.log_audio_event(r)
                 results.append(
                     {

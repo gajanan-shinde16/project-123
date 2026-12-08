@@ -28,16 +28,37 @@ temporal:
   sequence_length: 12
   frame_size: [64, 64]
   convlstm_stride: 4
+  calibration_warmup_sec: 4.0
   running_speed_norm_threshold: 1.35
   motion_speed_threshold: 45.0
   sudden_motion_zscore: 2.5
   dwell_time_threshold_sec: 8.0
   anomaly_threshold: 0.55
 
+pose:
+  enabled: true
+  model_name: "yolo11n-pose"
+  model_path: "models/yolo11n-pose.pt"
+  onnx_path: "models/yolo11n-pose.onnx"
+  runtime: "pytorch" # pytorch avoids dual-ORT thread contention against yolo11n.onnx (3.8x faster combined FPS!)
+  imgsz: 320
+  confidence_threshold: 0.35
+  pose_stride: 4
+  fall_torso_angle_deg: 52.0
+  fall_aspect_ratio: 1.10
+  wrist_surge_norm: 2.6
+
 audio_ast:
   model_id: "MIT/ast-finetuned-audioset-10-10-0.4593"
   runtime: "quantized_int8" # auto | pytorch | quantized_int8 (verified 40% faster on CPU with identical 0.9308 slice F1)
   onnx_path: "models/ast_audioset.onnx"
+  execution_mode: "auto" # auto | multiprocess | thread (auto uses multiprocess on >=10GB RAM hosts or explicit multiprocess)
+  acoustic_prefilter: true # skip heavy 86M AST forward pass on steady fan/ambient hum (<1ms numpy gate)
+  prefilter_high_rms: 0.030
+  prefilter_min_peak: 0.12
+  prefilter_min_crest: 5.0
+  prefilter_min_burst: 2.2
+  prefilter_min_hf_ratio: 0.45
   top_k: 5
   default_confidence_threshold: 0.18
   per_category_thresholds:

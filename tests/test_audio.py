@@ -10,7 +10,10 @@ import soundfile as sf
 from modules.audio import (
     ASTAudioClassifier,
     AudioCapture,
+    AudioChunk,
+    AudioMonitor,
     AudioSourceConfig,
+    compute_acoustic_activity,
     compute_log_mel_spectrogram,
     list_clean_microphones,
     load_audio_file_chunks,
@@ -79,3 +82,41 @@ def test_audio_capture_invalid_device_fallback() -> None:
     ok = cap.start()
     cap.stop()
     assert isinstance(ok, bool)
+
+
+def test_acoustic_prefilter_skips_steady_hum_and_passes_transients() -> None:
+    sr = 16000
+    t = np.linspace(0, 3.0, 3 * sr, endpoint=False, dtype=np.float32)
+    steady_hum = (0.019 * np.sin(2.0 * np.pi * 120.0 * t)).astype(np.float32)
+
+    clf = ASTAudioClassifier(
+        min_rms_energy=0.010,
+        acoustic_prefilter=True,
+        prefilter_high_rms=0.030,
+        prefilter_min_peak=0.12,
+        prefilter_min_crest=5.0,
+        prefilter_min_burst=2.2,
+        prefilter_min_hf_ratio=0.45,
+    )
+    should_run_hum, rms_hum, reason_hum = clf.passes_acoustic_prefilter(steady_hum, sample_rate=sr)
+    assert rms_hum >= 0.010
+    assert should_run_hum is False
+    assert "Pre-Filtered" in reason_hum
+
+    # Calling classify_waveform skips heavy model load cleanly on steady hum
+    res_hum = clf.classify_waveform(steady_hum, sample_rate=sr, timestamp=1.0)
+    assert res_hum.detected_category == "normal_environment"
+    assert res_hum.inference_ms == 0.0
+
+    # Sharp glass-like transient inside quiet background triggers AST
+    burst = steady_hum.copy()
+    burst[20000:21600] += 0.35 * np.sin(2.0 * np.pi * 2400.0 * t[20000:21600])
+    stats_burst = compute_acoustic_activity(burst, sample_rate=sr)
+    assert stats_burst["burst"] >= 2.2
+    should_run_burst, _, _ = clf.passes_acoustic_prefilter(burst, sample_rate=sr)
+    assert should_run_burst is True
+
+    monitor = AudioMonitor(capture=AudioCapture(AudioSourceConfig(window_seconds=1.0)), classifier=clf, execution_mode="thread")
+    chunk_res = monitor.classify_chunk(AudioChunk(waveform=steady_hum, sample_rate=sr, timestamp=2.0, rms_energy=rms_hum, source_label="test"))
+    assert chunk_res.inference_ms == 0.0
+    assert monitor._prefilter_skipped_count == 1

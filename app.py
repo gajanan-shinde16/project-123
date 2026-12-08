@@ -72,6 +72,12 @@ def main() -> None:
         st.subheader("Pipeline Controls")
         enable_audio = st.checkbox("Enable AST Audio", value=bool(engine.config.settings["audio"].get("enabled", True)))
         enable_iot = st.checkbox("Enable IoT Sensors", value=bool(engine.config.settings["iot"].get("enabled", True)))
+        pose_default = bool(engine.config.models.get("pose", {}).get("enabled", True))
+        enable_pose = st.checkbox(
+            "Enable Pose Anomaly (YOLO11n-pose)",
+            value=pose_default,
+            help="Runs strided ONNX pose estimation every 4th person frame for fall and rapid arm-surge detection.",
+        )
         enable_convlstm_live = st.checkbox(
             "Use UCSD ConvLSTM (Live)",
             value=bool(engine.config.models["temporal"].get("convlstm_live_enabled", False)),
@@ -79,6 +85,8 @@ def main() -> None:
         )
         if engine.video.temporal_detector is not None:
             engine.video.temporal_detector.convlstm_enabled = bool(enable_convlstm_live)
+            if engine.video.temporal_detector.pose_analyzer is not None:
+                engine.video.temporal_detector.pose_analyzer.enabled = bool(enable_pose)
 
         c_start, c_stop = st.columns(2)
         if c_start.button("Start", type="primary", width="stretch", disabled=engine.is_running):

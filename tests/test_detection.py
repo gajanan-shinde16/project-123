@@ -147,3 +147,29 @@ def test_real_yolo_single_frame_pipeline() -> None:
     labels = {d.label for d in res2.detection_result.detections}
     assert "person" in labels or "bus" in labels
     assert res1.detection_result.runtime_backend in {"onnx", "openvino", "pytorch"}
+
+
+def test_restricted_zone_overlap_vs_footpoint() -> None:
+    zone = RestrictedZone(
+        name="Entryway",
+        polygon=[(0.15, 0.25), (0.85, 0.25), (0.85, 0.90), (0.15, 0.90)],
+        enabled=True,
+    )
+    # Close-up webcam subject whose bottom y2=478 extends below zone bottom (432), yet overlaps box strongly
+    closeup_bbox = (140, 150, 480, 478)
+    footpoint = (310, 478)
+    ratio = zone.bbox_overlap_ratio(closeup_bbox, 640, 480)
+    assert ratio > 0.60
+    assert zone.contains_detection(closeup_bbox, footpoint, 640, 480, mode="overlap", min_overlap=0.20) is True
+    assert zone.contains_detection(closeup_bbox, footpoint, 640, 480, mode="footpoint") is False
+
+    # Detector with default overlap mode marks closeup person inside Entryway
+    detector = YoloObjectDetector(
+        min_track_frames=1,
+        target_classes=["person"],
+        restricted_zones=[zone],
+        zone_check_mode="overlap",
+    )
+    assert detector._target_onnx_path().name == "yolo11n.onnx"
+    detector.imgsz = 320
+    assert detector._target_onnx_path().name == "yolo11n_320.onnx"

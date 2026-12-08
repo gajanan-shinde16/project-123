@@ -10,7 +10,7 @@ import cv2
 import pandas as pd
 import streamlit as st
 
-from modules.video import VideoSourceConfig
+from modules.video import RestrictedZone, VideoSourceConfig
 
 
 def _render_live_stream_body(engine: Any, render_video: bool = True) -> None:
@@ -89,7 +89,7 @@ def _render_live_stream_body(engine: Any, render_video: bool = True) -> None:
         st.subheader("Temporal Anomaly Timeline")
         if vid_res is not None and vid_res.temporal_result is not None and vid_res.temporal_result.score_history:
             hist_df = pd.DataFrame(vid_res.temporal_result.score_history[-35:])
-            cols = [c for c in ["baseline_score", "convlstm_score", "combined_score"] if c in hist_df and hist_df[c].notna().any()]
+            cols = [c for c in ["baseline_score", "pose_score", "convlstm_score", "combined_score"] if c in hist_df and hist_df[c].notna().any()]
             if cols:
                 st.line_chart(hist_df[cols], height=190)
         else:
@@ -181,11 +181,85 @@ def render_live_monitoring_page(engine: Any) -> None:
                 else:
                     st.error("RTSP URL cannot be empty.")
 
+    with st.expander("Vision Speed / Accuracy & Restricted Zone Controls", expanded=False):
+        det = engine.video.detector
+        vcol1, vcol2 = st.columns(2)
+        model_choice = vcol1.selectbox(
+            "YOLO Model",
+            options=["yolo11n", "yolo11s"],
+            index=0 if det.model_path.stem == "yolo11n" else 1,
+            key="live_yolo_variant",
+            help="yolo11n is fastest for CPU; yolo11s improves small-object accuracy at higher latency.",
+        )
+        imgsz_opts = [320, 416, 640]
+        cur_imgsz_idx = imgsz_opts.index(det.imgsz) if det.imgsz in imgsz_opts else 1
+        imgsz_choice = vcol2.selectbox(
+            "Input Size (imgsz)",
+            options=imgsz_opts,
+            index=cur_imgsz_idx,
+            key="live_yolo_imgsz",
+            help="320 gives highest FPS; 416 balances speed & accuracy; 640 detects finer objects.",
+        )
+        vcol3, vcol4 = st.columns(2)
+        skip_opts = [1, 2, 3]
+        cur_skip_idx = skip_opts.index(engine.video.frame_skip) if engine.video.frame_skip in skip_opts else 0
+        skip_choice = vcol3.selectbox(
+            "Frame Skip",
+            options=skip_opts,
+            index=cur_skip_idx,
+            key="live_frame_skip",
+            help="1 runs YOLO every frame; 2+ carries detections over intermediate frames for smoother FPS and lower CPU.",
+        )
+        zone_mode_choice = vcol4.selectbox(
+            "Zone Rule",
+            options=["overlap", "footpoint"],
+            index=0 if det.zone_check_mode == "overlap" else 1,
+            key="live_zone_mode",
+            help="overlap marks boxes overlapping >=20% of zone polygon (best for close webcams); footpoint checks bottom center.",
+        )
+
+        zones = det.restricted_zones
+        z0 = zones[0] if zones else None
+        if z0 is not None and len(z0.polygon) >= 4:
+            xs = [p[0] for p in z0.polygon]
+            ys = [p[1] for p in z0.polygon]
+            dx_min, dx_max = float(min(xs)), float(max(xs))
+            dy_min, dy_max = float(min(ys)), float(max(ys))
+            z_enabled_default = bool(z0.enabled)
+            z_name_default = z0.name
+        else:
+            dx_min, dx_max, dy_min, dy_max = 0.15, 0.85, 0.25, 0.90
+            z_enabled_default = True
+            z_name_default = "Entryway Restricted Zone"
+
+        zone_enabled = st.checkbox("Enable Restricted Zone", value=z_enabled_default, key="live_zone_enabled")
+        zc_x, zc_y = st.columns(2)
+        x_range = zc_x.slider("Zone Horizontal Bounds (X)", 0.0, 1.0, (dx_min, dx_max), 0.05, key="live_zone_x")
+        y_range = zc_y.slider("Zone Vertical Bounds (Y)", 0.0, 1.0, (dy_min, dy_max), 0.05, key="live_zone_y")
+
+        if st.button("Apply Vision & Zone Settings", key="btn_apply_vision_zone"):
+            det.reconfigure(
+                model_name=model_choice,
+                imgsz=int(imgsz_choice),
+                zone_check_mode=zone_mode_choice,
+            )
+            engine.video.set_frame_skip(int(skip_choice))
+            new_poly = [
+                (float(x_range[0]), float(y_range[0])),
+                (float(x_range[1]), float(y_range[0])),
+                (float(x_range[1]), float(y_range[1])),
+                (float(x_range[0]), float(y_range[1])),
+            ]
+            det.set_restricted_zones([RestrictedZone(name=z_name_default, polygon=new_poly, enabled=bool(zone_enabled))])
+            st.success(
+                f"Applied: {model_choice} @ imgsz={imgsz_choice}, skip={skip_choice}, zone={zone_mode_choice} ({'ON' if zone_enabled else 'OFF'})"
+            )
+
     if engine.is_running:
         mjpeg_port = engine.mjpeg_server.port
         if mjpeg_port is not None:
             # Left column renders continuous MJPEG stream outside fragment; right column refreshes metrics every 1.0s
-            vid_col, side_col = st.columns([1.55, 1.1])
+            vid_col, side_col = st.columns([1.35, 1.25])
             with vid_col:
                 st.markdown(
                     f'<img src="http://127.0.0.1:{mjpeg_port}/stream.mjpg" '
@@ -202,19 +276,27 @@ def render_live_monitoring_page(engine: Any) -> None:
                     telem = snap["telemetry"]
                     alerts = snap["recent_alerts"]
 
-                    k1, k2, k3 = st.columns(3)
+                    k1, k2 = st.columns(2)
                     k1.metric("FPS", f"{vid_res.fps:.1f}" if vid_res else "0.0")
                     k2.metric("YOLO Latency", f"{vid_res.detection_result.inference_ms:.1f} ms" if vid_res else "0.0 ms")
+
+                    k3, k4 = st.columns(2)
                     temp_score = (
                         f"{vid_res.temporal_result.combined_score:.2f}"
                         if (vid_res and vid_res.temporal_result is not None)
                         else "0.00"
                     )
                     k3.metric("Temporal Score", temp_score)
-
-                    k4, k5 = st.columns(2)
                     k4.metric("CPU Usage", f"{telem.cpu_percent:.1f}%" if telem else "0.0%")
+
+                    k5, k6 = st.columns(2)
                     k5.metric("RAM / RSS", f"{telem.system_ram_percent:.0f}% ({telem.process_rss_mb:.0f} MB)" if telem else "—")
+                    pose_label = (
+                        vid_res.temporal_result.pose_result.posture_summary
+                        if (vid_res and vid_res.temporal_result and vid_res.temporal_result.pose_result)
+                        else "off"
+                    )
+                    k6.metric("Pose Posture", pose_label)
 
                     if alerts:
                         latest_alert = alerts[0]
@@ -233,21 +315,21 @@ def render_live_monitoring_page(engine: Any) -> None:
                     if vid_res is not None and vid_res.detection_result.detections:
                         det_rows = [
                             {
-                                "Track ID": d.track_id if d.track_id is not None else "—",
+                                "ID": d.track_id if d.track_id is not None else "—",
                                 "Class": d.label,
                                 "Conf": round(d.confidence, 2),
                                 "Zones": ", ".join(d.in_zones) if d.in_zones else "Outside",
                             }
                             for d in vid_res.detection_result.detections
                         ]
-                        st.dataframe(pd.DataFrame(det_rows), width="stretch", hide_index=True)
+                        st.dataframe(det_rows, width="stretch", hide_index=True)
                     else:
                         st.caption("No active tracked objects above confidence threshold.")
 
                     st.subheader("Temporal Anomaly Timeline")
                     if vid_res is not None and vid_res.temporal_result is not None and vid_res.temporal_result.score_history:
                         hist_df = pd.DataFrame(vid_res.temporal_result.score_history[-35:])
-                        cols = [c for c in ["baseline_score", "convlstm_score", "combined_score"] if c in hist_df and hist_df[c].notna().any()]
+                        cols = [c for c in ["baseline_score", "pose_score", "convlstm_score", "combined_score"] if c in hist_df and hist_df[c].notna().any()]
                         if cols:
                             st.line_chart(hist_df[cols], height=180)
                     else:

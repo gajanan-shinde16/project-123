@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -74,6 +76,55 @@ class RestrictedZone:
         poly = self.pixel_polygon(frame_w, frame_h)
         return cv2.pointPolygonTest(poly, (float(x), float(y)), False) >= 0
 
+    def bbox_overlap_ratio(self, bbox_xyxy: tuple[int, int, int, int], frame_w: int, frame_h: int) -> float:
+        """Return fraction of detection bbox area overlapping this zone in [0, 1]."""
+        if not self.enabled or len(self.polygon) < 3 or frame_w <= 0 or frame_h <= 0:
+            return 0.0
+        x1, y1, x2, y2 = bbox_xyxy
+        box_area = max(0, x2 - x1) * max(0, y2 - y1)
+        if box_area <= 0:
+            return 0.0
+
+        poly = self.pixel_polygon(frame_w, frame_h)
+        px_min, py_min = int(np.min(poly[:, 0])), int(np.min(poly[:, 1]))
+        px_max, py_max = int(np.max(poly[:, 0])), int(np.max(poly[:, 1]))
+        ix1, iy1 = max(x1, px_min), max(y1, py_min)
+        ix2, iy2 = min(x2, px_max), min(y2, py_max)
+        if ix2 <= ix1 or iy2 <= iy1:
+            return 0.0
+
+        if len(poly) == 4 and len(set(poly[:, 0].tolist())) == 2 and len(set(poly[:, 1].tolist())) == 2:
+            return float((ix2 - ix1) * (iy2 - iy1)) / float(box_area)
+
+        rw = max(1, min(64, x2 - x1))
+        rh = max(1, min(64, y2 - y1))
+        sx = rw / float(max(1, x2 - x1))
+        sy = rh / float(max(1, y2 - y1))
+        scaled_poly = np.round((poly - np.array([x1, y1], dtype=np.float32)) * np.array([sx, sy], dtype=np.float32)).astype(np.int32)
+        mask = np.zeros((rh, rw), dtype=np.uint8)
+        cv2.fillPoly(mask, [scaled_poly], 1)
+        return float(mask.sum()) / float(rw * rh)
+
+    def contains_detection(
+        self,
+        bbox_xyxy: tuple[int, int, int, int],
+        footpoint: tuple[int, int],
+        frame_w: int,
+        frame_h: int,
+        mode: str = "overlap",
+        min_overlap: float = 0.20,
+    ) -> bool:
+        """Evaluate intrusion using bbox overlap (plus footpoint/center) or legacy footpoint-only."""
+        if not self.enabled or len(self.polygon) < 3:
+            return False
+        if mode.strip().lower() == "footpoint":
+            return self.contains_point(footpoint[0], footpoint[1], frame_w, frame_h)
+        cx = int((bbox_xyxy[0] + bbox_xyxy[2]) * 0.5)
+        cy = int((bbox_xyxy[1] + bbox_xyxy[3]) * 0.5)
+        if self.contains_point(footpoint[0], footpoint[1], frame_w, frame_h) or self.contains_point(cx, cy, frame_w, frame_h):
+            return True
+        return self.bbox_overlap_ratio(bbox_xyxy, frame_w, frame_h) >= float(min_overlap)
+
 
 class YoloObjectDetector:
     """YOLO11n detector with PyTorch/ONNX/OpenVINO support, tracking, and zone rules."""
@@ -92,10 +143,15 @@ class YoloObjectDetector:
         min_track_frames: int = 2,
         target_classes: list[str] | None = None,
         restricted_zones: list[RestrictedZone] | None = None,
+        zone_check_mode: str = "overlap",
+        zone_overlap_threshold: float = 0.20,
     ) -> None:
         self.model_path = Path(model_path)
         self.onnx_path = Path(onnx_path)
         self.openvino_dir = Path(openvino_dir)
+        self._default_imgsz = int(imgsz)
+        self._default_onnx_path = Path(onnx_path)
+        self._default_model_stem = self.model_path.stem
         self.requested_runtime = runtime.strip().lower()
         self.device = detect_compute_device(device_preference)
         self.imgsz = int(imgsz)
@@ -105,7 +161,10 @@ class YoloObjectDetector:
         self.min_track_frames = max(1, int(min_track_frames))
         self.target_classes = {c.strip().lower() for c in target_classes} if target_classes else set()
         self.restricted_zones = restricted_zones or []
+        self.zone_check_mode = zone_check_mode.strip().lower()
+        self.zone_overlap_threshold = max(0.01, min(1.0, float(zone_overlap_threshold)))
 
+        self._infer_lock = threading.Lock()
         self._model: Any = None
         self.active_runtime = "unloaded"
         self.active_model_artifact = str(self.model_path)
@@ -147,24 +206,76 @@ class YoloObjectDetector:
             min_track_frames=int(yolo.get("min_track_frames", 2)),
             target_classes=list(yolo.get("target_classes", [])),
             restricted_zones=zones,
+            zone_check_mode=str(video.get("zone_check_mode", yolo.get("zone_check_mode", "overlap"))),
+            zone_overlap_threshold=float(video.get("zone_overlap_threshold", yolo.get("zone_overlap_threshold", 0.20))),
         )
+
+    def _target_onnx_path(self) -> Path:
+        """Resolve per-(model, imgsz) ONNX cache path so live resolution switches keep static ONNX shapes valid."""
+        if self.model_path.stem == self._default_model_stem and self.imgsz == self._default_imgsz:
+            return self._default_onnx_path
+        return self.model_path.parent / f"{self.model_path.stem}_{self.imgsz}.onnx"
+
+    def set_restricted_zones(self, zones: list[RestrictedZone]) -> None:
+        """Update restricted zones live in a thread-safe manner."""
+        with self._infer_lock:
+            self.restricted_zones = list(zones)
+            self._zone_entry_times.clear()
+
+    def reconfigure(
+        self,
+        model_name: str | None = None,
+        imgsz: int | None = None,
+        confidence_threshold: float | None = None,
+        zone_check_mode: str | None = None,
+        zone_overlap_threshold: float | None = None,
+    ) -> None:
+        """Hot-swap YOLO model variant, input size, confidence, or zone check mode safely."""
+        with self._infer_lock:
+            reload_needed = False
+            if model_name is not None:
+                stem = Path(model_name.strip()).stem
+                new_pt = self.model_path.parent / f"{stem}.pt"
+                if new_pt != self.model_path:
+                    self.model_path = new_pt
+                    self.openvino_dir = self.model_path.parent / f"{stem}_openvino_model"
+                    reload_needed = True
+            if imgsz is not None and int(imgsz) != self.imgsz:
+                self.imgsz = int(imgsz)
+                if self.active_runtime == "onnx":
+                    reload_needed = True
+            self.onnx_path = self._target_onnx_path()
+            if confidence_threshold is not None:
+                self.confidence_threshold = float(confidence_threshold)
+            if zone_check_mode is not None:
+                self.zone_check_mode = zone_check_mode.strip().lower()
+            if zone_overlap_threshold is not None:
+                self.zone_overlap_threshold = max(0.01, min(1.0, float(zone_overlap_threshold)))
+            if reload_needed and self._model is not None:
+                self._model = None
+                self.active_runtime = "unloaded"
+                self._load_unlocked()
 
     def _select_model_source(self) -> tuple[str, str]:
         """Choose the fastest available model artifact according to runtime setting."""
         req = self.requested_runtime
-        if req == "auto" and self.device == "cpu" and not self.onnx_path.exists():
+        onnx_target = self._target_onnx_path()
+        self.onnx_path = onnx_target
+        if req == "auto" and self.device == "cpu" and not onnx_target.exists():
             # Auto-export ONNX once on fresh CPU deployments if onnx is installed
             try:
                 import onnx  # noqa: F401
 
-                logger.info("ONNX model missing on CPU host; exporting %s once for faster inference...", self.onnx_path.name)
-                self.export_optimized(fmt="onnx", imgsz=self.imgsz)
+                logger.info("ONNX model missing on CPU host; exporting %s once for faster inference...", onnx_target.name)
+                exported = self.export_optimized(fmt="onnx", imgsz=self.imgsz)
+                if exported != onnx_target and exported.exists():
+                    shutil.move(str(exported), str(onnx_target))
             except Exception as exc:
                 logger.info("Skipping auto-ONNX export (%s); continuing with PyTorch.", exc)
 
-        if req == "onnx" or (req == "auto" and self.device == "cpu" and self.onnx_path.exists()):
-            if self.onnx_path.exists():
-                return str(self.onnx_path), "onnx"
+        if req == "onnx" or (req == "auto" and self.device == "cpu" and onnx_target.exists()):
+            if onnx_target.exists():
+                return str(onnx_target), "onnx"
         if req == "openvino" or (req == "auto" and self.device == "cpu" and self.openvino_dir.exists()):
             if self.openvino_dir.exists():
                 return str(self.openvino_dir), "openvino"
@@ -172,6 +283,10 @@ class YoloObjectDetector:
 
     def load(self) -> None:
         """Load the YOLO model once into memory (downloads yolo11n.pt into models/ if missing)."""
+        with self._infer_lock:
+            self._load_unlocked()
+
+    def _load_unlocked(self) -> None:
         if self._model is not None:
             return
         from ultralytics import YOLO
@@ -226,14 +341,29 @@ class YoloObjectDetector:
 
         self.model_path.parent.mkdir(parents=True, exist_ok=True)
         if not self.model_path.exists():
-            # Ensure base .pt exists first
-            self._model = None
-            self.requested_runtime = "pytorch"
-            self.load()
+            logger.info("Downloading pretrained YOLO weights to %s ...", self.model_path)
+            YOLO(self.model_path.name)
+            downloaded = Path(self.model_path.name)
+            if downloaded.exists() and not self.model_path.exists():
+                downloaded.replace(self.model_path)
 
         export_size = int(imgsz or self.imgsz)
-        pt_model = YOLO(str(self.model_path), task="detect")
-        exported = Path(pt_model.export(format=target_fmt, imgsz=export_size, dynamic=False, simplify=True))
+        default_onnx = self.model_path.with_suffix(".onnx")
+        backup_onnx = self.model_path.with_suffix(".onnx.bak")
+        swapped = False
+        if target_fmt == "onnx" and default_onnx.exists() and self._target_onnx_path() != default_onnx:
+            shutil.move(str(default_onnx), str(backup_onnx))
+            swapped = True
+        try:
+            pt_model = YOLO(str(self.model_path), task="detect")
+            exported = Path(pt_model.export(format=target_fmt, imgsz=export_size, dynamic=False, simplify=True))
+            if target_fmt == "onnx" and self._target_onnx_path() != default_onnx and exported.exists():
+                dest = self._target_onnx_path()
+                shutil.move(str(exported), str(dest))
+                exported = dest
+        finally:
+            if swapped and backup_onnx.exists() and not default_onnx.exists():
+                shutil.move(str(backup_onnx), str(default_onnx))
         logger.info("Exported YOLO %s model to %s", target_fmt, exported)
         return exported
 
@@ -255,105 +385,116 @@ class YoloObjectDetector:
         persist_track: bool = True,
     ) -> DetectionResult:
         """Run YOLO inference (and ByteTrack when `persist_track=True`) and evaluate zone rules."""
-        self.load()
         ts = timestamp if timestamp is not None else time.time()
         h, w = frame.shape[:2]
 
-        t0 = time.perf_counter()
-        if persist_track:
-            results = self._model.track(
-                source=frame,
-                imgsz=self.imgsz,
-                conf=self.confidence_threshold,
-                iou=self.iou_threshold,
-                device=self.device if self.active_runtime == "pytorch" else "cpu",
-                persist=True,
-                tracker=self.tracker,
-                verbose=False,
-            )
-        else:
-            results = self._model.predict(
-                source=frame,
-                imgsz=self.imgsz,
-                conf=self.confidence_threshold,
-                iou=self.iou_threshold,
-                device=self.device if self.active_runtime == "pytorch" else "cpu",
-                verbose=False,
-            )
-        inference_ms = (time.perf_counter() - t0) * 1000.0
+        with self._infer_lock:
+            self._load_unlocked()
+            t0 = time.perf_counter()
+            if persist_track:
+                results = self._model.track(
+                    source=frame,
+                    imgsz=self.imgsz,
+                    conf=self.confidence_threshold,
+                    iou=self.iou_threshold,
+                    device=self.device if self.active_runtime == "pytorch" else "cpu",
+                    persist=True,
+                    tracker=self.tracker,
+                    verbose=False,
+                )
+            else:
+                results = self._model.predict(
+                    source=frame,
+                    imgsz=self.imgsz,
+                    conf=self.confidence_threshold,
+                    iou=self.iou_threshold,
+                    device=self.device if self.active_runtime == "pytorch" else "cpu",
+                    verbose=False,
+                )
+            inference_ms = (time.perf_counter() - t0) * 1000.0
 
-        detections: list[Detection] = []
-        zone_events: list[ZoneIntrusionEvent] = []
-        active_zone_keys: set[tuple[int, str]] = set()
+            detections: list[Detection] = []
+            zone_events: list[ZoneIntrusionEvent] = []
+            active_zone_keys: set[tuple[int, str]] = set()
+            zones_snapshot = list(self.restricted_zones)
+            check_mode = self.zone_check_mode
+            overlap_thresh = self.zone_overlap_threshold
 
-        if results:
-            res = results[0]
-            names = getattr(res, "names", None) or self._class_names
-            boxes = res.boxes
-            if boxes is not None and len(boxes) > 0:
-                xyxy_arr = boxes.xyxy.cpu().numpy()
-                conf_arr = boxes.conf.cpu().numpy()
-                cls_arr = boxes.cls.cpu().numpy().astype(int)
-                id_arr = boxes.id.cpu().numpy().astype(int) if boxes.id is not None else None
+            if results:
+                res = results[0]
+                names = getattr(res, "names", None) or self._class_names
+                boxes = res.boxes
+                if boxes is not None and len(boxes) > 0:
+                    xyxy_arr = boxes.xyxy.cpu().numpy()
+                    conf_arr = boxes.conf.cpu().numpy()
+                    cls_arr = boxes.cls.cpu().numpy().astype(int)
+                    id_arr = boxes.id.cpu().numpy().astype(int) if boxes.id is not None else None
 
-                for i in range(len(xyxy_arr)):
-                    cls_id = int(cls_arr[i])
-                    label = str(names.get(cls_id, cls_id))
-                    if self.target_classes and label.lower() not in self.target_classes:
-                        continue
-
-                    track_id = int(id_arr[i]) if id_arr is not None else None
-                    if persist_track and track_id is not None:
-                        seen = self._track_seen_counts.get(track_id, 0) + 1
-                        self._track_seen_counts[track_id] = seen
-                        if seen < self.min_track_frames:
+                    for i in range(len(xyxy_arr)):
+                        cls_id = int(cls_arr[i])
+                        label = str(names.get(cls_id, cls_id))
+                        if self.target_classes and label.lower() not in self.target_classes:
                             continue
 
-                    x1, y1, x2, y2 = [int(round(v)) for v in xyxy_arr[i]]
-                    x1, y1 = max(0, x1), max(0, y1)
-                    x2, y2 = min(w - 1, x2), min(h - 1, y2)
-                    foot_x = int((x1 + x2) / 2)
-                    foot_y = y2
-                    conf = float(conf_arr[i])
+                        track_id = int(id_arr[i]) if id_arr is not None else None
+                        if persist_track and track_id is not None:
+                            seen = self._track_seen_counts.get(track_id, 0) + 1
+                            self._track_seen_counts[track_id] = seen
+                            if seen < self.min_track_frames:
+                                continue
 
-                    in_zones: list[str] = []
-                    for zone in self.restricted_zones:
-                        if zone.contains_point(foot_x, foot_y, w, h):
-                            in_zones.append(zone.name)
-                            if label.lower() == "person" or not self.target_classes:
-                                key = (track_id if track_id is not None else -1, zone.name)
-                                active_zone_keys.add(key)
-                                entry_ts = self._zone_entry_times.setdefault(key, ts)
-                                dwell = max(0.0, ts - entry_ts)
-                                zone_events.append(
-                                    ZoneIntrusionEvent(
-                                        timestamp=ts,
-                                        zone_name=zone.name,
-                                        track_id=track_id,
-                                        label=label,
-                                        confidence=round(conf, 4),
-                                        dwell_sec=round(dwell, 2),
-                                        bbox_xyxy=(x1, y1, x2, y2),
+                        x1, y1, x2, y2 = [int(round(v)) for v in xyxy_arr[i]]
+                        x1, y1 = max(0, x1), max(0, y1)
+                        x2, y2 = min(w - 1, x2), min(h - 1, y2)
+                        foot_x = int((x1 + x2) / 2)
+                        foot_y = y2
+                        conf = float(conf_arr[i])
+
+                        in_zones: list[str] = []
+                        for zone in zones_snapshot:
+                            if zone.contains_detection(
+                                (x1, y1, x2, y2),
+                                (foot_x, foot_y),
+                                w,
+                                h,
+                                mode=check_mode,
+                                min_overlap=overlap_thresh,
+                            ):
+                                in_zones.append(zone.name)
+                                if label.lower() == "person" or not self.target_classes:
+                                    key = (track_id if track_id is not None else -1, zone.name)
+                                    active_zone_keys.add(key)
+                                    entry_ts = self._zone_entry_times.setdefault(key, ts)
+                                    dwell = max(0.0, ts - entry_ts)
+                                    zone_events.append(
+                                        ZoneIntrusionEvent(
+                                            timestamp=ts,
+                                            zone_name=zone.name,
+                                            track_id=track_id,
+                                            label=label,
+                                            confidence=round(conf, 4),
+                                            dwell_sec=round(dwell, 2),
+                                            bbox_xyxy=(x1, y1, x2, y2),
+                                        )
                                     )
-                                )
 
-                    detections.append(
-                        Detection(
-                            track_id=track_id,
-                            class_id=cls_id,
-                            label=label,
-                            confidence=round(conf, 4),
-                            bbox_xyxy=(x1, y1, x2, y2),
-                            footpoint=(foot_x, foot_y),
-                            in_zones=in_zones,
-                            timestamp=ts,
+                        detections.append(
+                            Detection(
+                                track_id=track_id,
+                                class_id=cls_id,
+                                label=label,
+                                confidence=round(conf, 4),
+                                bbox_xyxy=(x1, y1, x2, y2),
+                                footpoint=(foot_x, foot_y),
+                                in_zones=in_zones,
+                                timestamp=ts,
+                            )
                         )
-                    )
 
-        # Clean up zone timers for tracks that exited the zone
-        stale_keys = [k for k in self._zone_entry_times if k not in active_zone_keys]
-        for k in stale_keys:
-            del self._zone_entry_times[k]
+            # Clean up zone timers for tracks that exited the zone
+            stale_keys = [k for k in self._zone_entry_times if k not in active_zone_keys]
+            for k in stale_keys:
+                del self._zone_entry_times[k]
 
         return DetectionResult(
             timestamp=ts,

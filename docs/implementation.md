@@ -2,15 +2,16 @@
 
 ## 1. End-to-End Execution Pipeline
 
-1. **Video Thread (`modules/video/camera.py`, `video_processor.py`)**:
-   - `ThreadedVideoCapture` maintains a single-slot latest-frame buffer (`FramePacket`) for switchable inbuilt/USB webcams, local video files, or RTSP CCTV streams, eliminating queue backlog on CPU hardware.
-   - `YoloObjectDetector` loads `YOLO11n` via ONNX Runtime (`yolo11n.onnx`, single-session warmup), executes `ByteTrack` tracking with `min_track_frames = 2`, projects bounding-box footpoints against normalized restricted-zone polygons, and outputs `ZoneIntrusionEvent` records.
-2. **Temporal Analysis (`modules/temporal/`)**:
-   - **Tier 1 (`TemporalMotionFeatures`)**: Extracts `160×120` Farneback optical flow energy, sudden motion z-score, height-normalized track speed (`body-heights/s`), and restricted-zone dwell times (`prolonged_running`, `sudden_movement`, `unusual_zone_movement`).
-   - **Tier 2 (`CNNConvLSTMAnomalyNet`)**: Computes an amplified temporal frame-difference channel (`|I_t - I_{t-1}|`) alongside RGB inside a 4-channel `SpatialCNNEncoder -> ConvLSTM -> Classifier` trained on `UCSD Ped2` (`models/convlstm_anomaly.pt`).
+1. **Video Thread (`modules/video/camera.py`, `video_processor.py`, `mjpeg_server.py`)**:
+   - `ThreadedVideoCapture` maintains a single-slot latest-frame buffer (`FramePacket`, `target_fps = 30`) for switchable inbuilt/USB webcams, local video files, or RTSP CCTV streams, eliminating queue backlog on CPU hardware.
+   - `YoloObjectDetector` auto-exports and loads `YOLO11n` via ONNX Runtime (`yolo11n.onnx` / per-`imgsz` cache), executes `ByteTrack` tracking with `min_track_frames = 2`, evaluates restricted zones using bbox overlap (`zone_check_mode = "overlap"`, `zone_overlap_threshold = 0.20`) or `"footpoint"`, and supports live UI switching of model variant, `imgsz`, `frame_skip` carry-forward, and zone polygon bounds. `MJPEGStreamServer` pushes frames continuously at up to `30 FPS` without Streamlit rerun jitter.
+2. **Temporal & Pose Analysis (`modules/temporal/`)**:
+   - **Tier 1 (`TemporalMotionFeatures`)**: Extracts `160×120` Farneback optical flow energy, sudden motion z-score, height-normalized track speed (`body-heights/s`), and restricted-zone dwell times (`prolonged_running`, `sudden_movement`, `unusual_zone_movement`), with `4.0 s` live calibration warmup gating initial sudden-motion triggers.
+   - **Tier 1.5 (`PoseAnomalyAnalyzer`)**: Runs strided (`pose_stride = 4`, `imgsz = 320`) `YOLO11n-pose` selectively when `person` detections exist (using PyTorch runtime alongside ONNX detection to avoid dual ONNX Runtime CPU thread contention), detecting horizontal fall collapses (`pose_fall_detected`) and rapid wrist surges (`pose_aggression_surge`) while ignoring cropped upper-body webcam framing.
+   - **Tier 2 (`CNNConvLSTMAnomalyNet`)**: Computes an amplified temporal frame-difference channel (`|I_t - I_{t-1}|`) alongside RGB inside a 4-channel `SpatialCNNEncoder -> ConvLSTM -> Classifier` trained on `UCSD Ped2` (`models/convlstm_anomaly.pt`; off by default in live webcam UI).
 3. **Audio Event Detection (`modules/audio/`)**:
    - `AudioCapture` maintains a rolling mono buffer with native sample-rate fallback and polyphase resampling to `16 kHz` across switchable inbuilt, external USB, or Bluetooth microphones.
-   - `ASTAudioClassifier` runs dynamic INT8 quantized `MIT/ast-finetuned-audioset-10-10-0.4593` (`2.5 s` hop, RMS energy silence gate `0.005`) and maps AudioSet multi-label sigmoid probabilities to residential categories (`screaming`, `shouting`, `glass_breaking`, `siren`, `alarm`, `gunshot`, `normal_environment`).
+   - `ASTAudioClassifier` runs dynamic INT8 quantized `MIT/ast-finetuned-audioset-10-10-0.4593` (`4.0 s` hop, RMS silence gate `0.012`), preceded by a `<1 ms` acoustic pre-filter (`compute_acoustic_activity`: RMS, peak, crest factor, frame-energy burst ratio, high-band `>= 1.5 kHz` energy) to skip steady fan/ambient noise, and supports RAM-aware subprocess isolation (`AudioMonitor` `execution_mode = "auto"` uses `multiprocess` on `>= 10 GB` RAM hosts and threaded mode on 8 GB hosts).
 4. **IoT Integration (`modules/iot/`)**:
    - `IoTSensorSimulator` models PIR motion, magnetic door contact, smoke/gas (`ppm`), and temperature (`°C`) across normal and hazard presets.
    - `IoTMQTTSerialHub` supports switching seamlessly to MQTT (`paho-mqtt`) or USB Serial (`pyserial`) JSON telemetry when physical **ESP32** or **Arduino** hardware is attached at the final deployment stage.

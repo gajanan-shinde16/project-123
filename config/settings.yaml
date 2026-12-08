@@ -24,9 +24,11 @@ video:
   rtsp_url: ""
   frame_width: 640
   frame_height: 480
-  target_fps: 15
+  target_fps: 30
   frame_skip: 1
   reconnect_delay_sec: 2.0
+  zone_check_mode: "overlap" # overlap | footpoint
+  zone_overlap_threshold: 0.20
   restricted_zones:
     - name: "Entryway Restricted Zone"
       enabled: true
