@@ -152,6 +152,16 @@ class YoloObjectDetector:
     def _select_model_source(self) -> tuple[str, str]:
         """Choose the fastest available model artifact according to runtime setting."""
         req = self.requested_runtime
+        if req == "auto" and self.device == "cpu" and not self.onnx_path.exists():
+            # Auto-export ONNX once on fresh CPU deployments if onnx is installed
+            try:
+                import onnx  # noqa: F401
+
+                logger.info("ONNX model missing on CPU host; exporting %s once for faster inference...", self.onnx_path.name)
+                self.export_optimized(fmt="onnx", imgsz=self.imgsz)
+            except Exception as exc:
+                logger.info("Skipping auto-ONNX export (%s); continuing with PyTorch.", exc)
+
         if req == "onnx" or (req == "auto" and self.device == "cpu" and self.onnx_path.exists()):
             if self.onnx_path.exists():
                 return str(self.onnx_path), "onnx"

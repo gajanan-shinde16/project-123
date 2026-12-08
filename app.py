@@ -2,8 +2,19 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
+
+# Prevent OpenMP / MKL / PyTorch / ONNX Runtime thread oversubscription and busy-spinning BEFORE ML imports
+for _env_key, _env_val in (
+    ("OMP_NUM_THREADS", "2"),
+    ("MKL_NUM_THREADS", "2"),
+    ("OPENBLAS_NUM_THREADS", "2"),
+    ("NUMEXPR_NUM_THREADS", "2"),
+    ("KMP_BLOCKTIME", "0"),
+):
+    os.environ.setdefault(_env_key, _env_val)
 
 import streamlit as st
 

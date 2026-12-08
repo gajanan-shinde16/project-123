@@ -251,3 +251,4 @@ class VideoProcessor:
             with self._lock:
                 self._latest_result = bundle
                 self._last_processed_frame_id = pkt.frame_id
+            time.sleep(0.002)

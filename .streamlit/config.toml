@@ -3,4 +3,5 @@ gatherUsageStats = false
 
 [server]
 showEmailPrompt = false
+fileWatcherType = "none"
 port = 8501

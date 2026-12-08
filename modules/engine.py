@@ -24,6 +24,7 @@ from modules.fusion import (
 from modules.iot import IoTMQTTSerialHub
 from modules.llm import IncidentReasoner, ReasoningResult
 from modules.video import VideoProcessor, VideoSourceConfig
+from modules.video.mjpeg_server import MJPEGStreamServer
 
 logger = get_logger("engine")
 
@@ -48,6 +49,7 @@ class SurveillanceEngine:
         self.reasoner = IncidentReasoner.from_app_config(config)
         self.alerts = AlertManager.from_app_config(config)
         self._profiler = EdgeProfiler()
+        self.mjpeg_server = MJPEGStreamServer(self._get_latest_annotated_frame, max_fps=20.0)
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -78,6 +80,7 @@ class SurveillanceEngine:
             self._iot_enabled = bool(enable_iot)
 
         self.video.start()
+        self.mjpeg_server.start()
         if self._audio_enabled:
             self.audio.start()
         if self._iot_enabled:
@@ -101,9 +104,14 @@ class SurveillanceEngine:
             self._fusion_thread.join(timeout=3.0)
             self._fusion_thread = None
         self.video.stop()
+        self.mjpeg_server.stop()
         self.audio.stop()
         self.iot.stop()
         logger.info("SurveillanceEngine stopped.")
+
+    def _get_latest_annotated_frame(self):
+        vr = self.video.get_latest()
+        return None if vr is None else vr.annotated_frame
 
     def shutdown(self) -> None:
         """Stop pipelines and close SQLite connection."""

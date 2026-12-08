@@ -217,16 +217,22 @@ class EdgeProfiler:
         psutil.cpu_percent(interval=None)
         self._process.cpu_percent(interval=None)
         self._peak_rss_mb = 0.0
+        self._last_cpu_ts = 0.0
+        self._last_cpu_pct = 0.0
 
     def sample(self) -> DeviceTelemetry:
         """Capture current system CPU/RAM and process RSS footprint."""
+        now = time.time()
+        if (now - self._last_cpu_ts) >= 0.8:
+            self._last_cpu_pct = round(psutil.cpu_percent(interval=None), 1)
+            self._last_cpu_ts = now
         vm = psutil.virtual_memory()
         rss_mb = self._process.memory_info().rss / (1024**2)
         if rss_mb > self._peak_rss_mb:
             self._peak_rss_mb = rss_mb
         return DeviceTelemetry(
-            timestamp=time.time(),
-            cpu_percent=round(psutil.cpu_percent(interval=None), 1),
+            timestamp=now,
+            cpu_percent=self._last_cpu_pct,
             system_ram_percent=round(vm.percent, 1),
             system_ram_used_gb=round(vm.used / (1024**3), 2),
             process_rss_mb=round(rss_mb, 2),

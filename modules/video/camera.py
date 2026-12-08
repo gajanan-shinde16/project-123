@@ -299,10 +299,10 @@ class ThreadedVideoCapture:
             with self._lock:
                 self._latest_packet = pkt
 
-            # Pace file playback or cap webcam polling cleanly
+            # Pace file playback or cap webcam polling cleanly without spinning the Python GIL
             target_fps = max(1.0, float(self._reader.config.target_fps))
             if self._reader.config.source_type == "video_file":
                 pace_fps = min(target_fps, pkt.source_fps or target_fps)
                 time.sleep(1.0 / pace_fps)
             else:
-                time.sleep(0.002)
+                time.sleep(0.015)

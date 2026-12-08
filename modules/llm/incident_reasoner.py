@@ -59,6 +59,7 @@ class IncidentReasoner:
         self.keep_alive = keep_alive
         self.temperature = float(temperature)
         self.max_tokens = int(max_tokens)
+        self._offline_until_ts = 0.0
 
     @classmethod
     def from_app_config(cls, config: AppConfig) -> "IncidentReasoner":
@@ -246,6 +247,9 @@ class IncidentReasoner:
         """Generate grounded incident explanation via Ollama, falling back gracefully on error."""
         if not self.enabled:
             return self.generate_deterministic_reasoning(incident, fallback_reason="LLM disabled in configuration")
+        now_ts = time.time()
+        if now_ts < self._offline_until_ts:
+            return self.generate_deterministic_reasoning(incident, fallback_reason="Ollama offline cooldown")
 
         payload = self.build_evidence_payload(incident)
         prompt = self.build_prompt(payload)
@@ -295,5 +299,6 @@ class IncidentReasoner:
                 fallback_reason=None,
             )
         except Exception as exc:
+            self._offline_until_ts = time.time() + 60.0
             logger.info("Ollama unavailable (%s); continuing with deterministic grounded explanation.", exc)
             return self.generate_deterministic_reasoning(incident, fallback_reason=str(exc))
