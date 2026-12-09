@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+import os
+
+for _env_k, _env_v in (
+    ("OMP_NUM_THREADS", "2"),
+    ("MKL_NUM_THREADS", "2"),
+    ("OPENBLAS_NUM_THREADS", "2"),
+    ("NUMEXPR_NUM_THREADS", "2"),
+    ("KMP_BLOCKTIME", "0"),
+):
+    os.environ.setdefault(_env_k, _env_v)
+
 import csv
 import json
 import sys
@@ -141,6 +152,7 @@ def main() -> int:
 
     pt_path = config.resolve_path(config.models["yolo"]["model_path"])
     onnx_path = config.resolve_path(config.models["yolo"]["onnx_path"])
+    onnx_320_path = onnx_path.parent / "yolo11n_320.onnx"
     runs_dir = config.resolve_path(config.settings["paths"]["results_dir"]) / "runs"
 
     configs: list[tuple[Path, str, int]] = [
@@ -149,6 +161,8 @@ def main() -> int:
     ]
     if onnx_path.exists():
         configs.insert(1, (onnx_path, "onnx", 416))
+    if onnx_320_path.exists():
+        configs.insert(0, (onnx_320_path, "onnx", 320))
 
     summary_rows: list[dict[str, Any]] = []
     class_rows: list[dict[str, Any]] = []
@@ -178,30 +192,46 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    fig, ax1 = plt.subplots(figsize=(8.5, 4.8))
+    fig, ax1 = plt.subplots(figsize=(9.5, 5.2))
     labels = [f"{r['runtime']}-{r['imgsz']}" for r in summary_rows]
     x = np.arange(len(labels))
-    w = 0.25
-    ax1.bar(x - w, [r["mAP50"] for r in summary_rows], w, label="mAP50", color="#1f77b4")
-    ax1.bar(x, [r["mAP50_95"] for r in summary_rows], w, label="mAP50-95", color="#2ca02c")
-    ax1.bar(x + w, [r["f1_score"] for r in summary_rows], w, label="F1-Score", color="#ff7f0e")
+    w = 0.24
+    b1 = ax1.bar(x - w, [r["mAP50"] for r in summary_rows], w, label="mAP50", color="#1f77b4")
+    b2 = ax1.bar(x, [r["mAP50_95"] for r in summary_rows], w, label="mAP50-95", color="#2ca02c")
+    b3 = ax1.bar(x + w, [r["f1_score"] for r in summary_rows], w, label="F1-Score", color="#ff7f0e")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels)
-    ax1.set_ylim(0, 1.0)
+    ax1.set_xticklabels(labels, fontsize=10)
+    ax1.set_ylim(0, 1.05)
     ax1.set_ylabel("Detection Score")
-    ax1.set_title("YOLO11n Accuracy vs. Throughput on COCO128 (CPU)")
+    ax1.set_title("YOLO11n Accuracy vs. Throughput on COCO128 (CPU, Thread-Pinned)", pad=26)
     ax1.grid(axis="y", alpha=0.25)
 
+    for bar in b1:
+        val = bar.get_height()
+        ax1.text(bar.get_x() + bar.get_width() / 2.0, val + 0.015, f"{val:.2f}", ha="center", va="bottom", fontsize=8)
+
     ax2 = ax1.twinx()
-    ax2.plot(x, [r["fps"] for r in summary_rows], color="#d62728", marker="o", linewidth=2, label="FPS")
+    fps_vals = [r["fps"] for r in summary_rows]
+    ax2.plot(x, fps_vals, color="#d62728", marker="o", linewidth=2.2, label="FPS")
     ax2.set_ylabel("Throughput (FPS)", color="#d62728")
-    ax2.set_ylim(0, max(r["fps"] for r in summary_rows) * 1.35)
+    ax2.set_ylim(0, max(fps_vals) * 1.32)
+    for xi, fv in zip(x, fps_vals):
+        ax2.annotate(
+            f"{fv:.1f} FPS",
+            (xi, fv),
+            textcoords="offset points",
+            xytext=(0, 8),
+            ha="center",
+            fontsize=8.5,
+            fontweight="bold",
+            color="#b22222",
+        )
 
     lines1, labels1 = ax1.get_legend_handles_labels()
     lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper left")
+    ax1.legend(lines1 + lines2, labels1 + labels2, loc="upper center", bbox_to_anchor=(0.5, 1.11), ncol=4, frameon=False)
     plt.tight_layout()
-    plt.savefig(graph_path, dpi=150)
+    plt.savefig(graph_path, dpi=180)
     plt.close(fig)
 
     print("\n=== Phase 8 COCO128 Object Detection Evaluation ===")

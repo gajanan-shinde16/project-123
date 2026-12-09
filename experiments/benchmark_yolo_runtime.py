@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+import os
+
+for _env_k, _env_v in (
+    ("OMP_NUM_THREADS", "2"),
+    ("MKL_NUM_THREADS", "2"),
+    ("OPENBLAS_NUM_THREADS", "2"),
+    ("NUMEXPR_NUM_THREADS", "2"),
+    ("KMP_BLOCKTIME", "0"),
+):
+    os.environ.setdefault(_env_k, _env_v)
+
 import csv
 import json
 import sys
@@ -57,13 +68,15 @@ def benchmark_runtime(
         openvino_dir=config.resolve_path(yolo_cfg["openvino_dir"]),
         runtime=runtime,
         device_preference="cpu",
-        imgsz=imgsz,
+        imgsz=int(yolo_cfg["imgsz"]),
         confidence_threshold=float(yolo_cfg["confidence_threshold"]),
         iou_threshold=float(yolo_cfg["iou_threshold"]),
         tracker=str(yolo_cfg["tracker"]),
         min_track_frames=1,
         target_classes=list(yolo_cfg["target_classes"]),
     )
+    if imgsz != int(yolo_cfg["imgsz"]):
+        detector.reconfigure(imgsz=imgsz)
     profiler = EdgeProfiler()
     detector.load()
 
@@ -116,17 +129,21 @@ def main() -> int:
 
     frames = _build_benchmark_frames(count=25)
     rows: list[dict[str, object]] = []
-    for runtime in ["pytorch", "onnx", "openvino"]:
-        if runtime == "onnx" and not base_detector.onnx_path.exists():
+    targets: list[tuple[str, int]] = [("pytorch", imgsz), ("onnx", imgsz), ("openvino", imgsz)]
+    onnx_320 = base_detector.onnx_path.parent / "yolo11n_320.onnx"
+    if onnx_320.exists() and imgsz != 320:
+        targets.append(("onnx", 320))
+    for runtime, sz in targets:
+        if runtime == "onnx" and sz == imgsz and not base_detector.onnx_path.exists():
             continue
         if runtime == "openvino" and not base_detector.openvino_dir.exists():
             continue
         try:
-            row = benchmark_runtime(runtime=runtime, imgsz=imgsz, frames=frames, config=config)
+            row = benchmark_runtime(runtime=runtime, imgsz=sz, frames=frames, config=config)
             rows.append(row)
             logger.info("Benchmark result: %s", row)
         except Exception as exc:
-            logger.warning("Benchmark failed for runtime=%s: %s", runtime, exc)
+            logger.warning("Benchmark failed for runtime=%s imgsz=%d: %s", runtime, sz, exc)
 
     metrics_dir = config.resolve_path(config.settings["paths"]["results_dir"]) / "metrics"
     metrics_dir.mkdir(parents=True, exist_ok=True)

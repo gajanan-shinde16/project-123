@@ -1,14 +1,15 @@
 # Experimental Evaluation Report
 
-Generated: 2026-12-08 17:30:18
+Generated: 2026-12-09 16:22:51
 
 ## phase2_yolo_runtime_benchmark.csv
 
 | runtime | imgsz | frames | avg_inference_ms | p95_inference_ms | effective_fps | avg_detections | peak_rss_mb |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| pytorch | 416 | 25 | 32.87 | 55.26 | 29.94 | 0.0 | 604.54 |
-| onnx | 416 | 25 | 20.58 | 21.83 | 46.58 | 0.0 | 646.02 |
-| openvino | 416 | 25 | 44.71 | 83.67 | 22.09 | 0.0 | 706.41 |
+| pytorch | 416 | 25 | 31.83 | 34.59 | 31.21 | 1.0 | 499.7 |
+| onnx | 416 | 25 | 20.75 | 21.81 | 47.41 | 1.0 | 559.41 |
+| openvino | 416 | 25 | 26.48 | 28.37 | 37.44 | 1.0 | 621.7 |
+| onnx | 320 | 25 | 13.99 | 14.96 | 69.83 | 1.0 | 524.71 |
 
 ## phase3_temporal_eval.csv
 
@@ -40,15 +41,22 @@ Generated: 2026-12-08 17:30:18
 
 | runtime | imgsz | dataset | precision | recall | f1_score | mAP50 | mAP50_95 | inference_ms | total_pipeline_ms | fps | peak_rss_mb |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| pytorch | 416 | coco128 | 0.6326 | 0.559 | 0.5935 | 0.5943 | 0.4438 | 58.86 | 61.4 | 16.99 | 466.15 |
-| onnx | 416 | coco128 | 0.7595 | 0.4775 | 0.5863 | 0.5926 | 0.4414 | 31.16 | 37.54 | 32.09 | 489.95 |
-| pytorch | 640 | coco128 | 0.6677 | 0.5982 | 0.6311 | 0.6777 | 0.5108 | 100.66 | 104.74 | 9.93 | 564.18 |
+| onnx | 320 | coco128 | 0.5588 | 0.4811 | 0.517 | 0.5329 | 0.3887 | 11.1 | 12.96 | 90.11 | 376.23 |
+| pytorch | 416 | coco128 | 0.6326 | 0.559 | 0.5935 | 0.5943 | 0.4438 | 52.96 | 55.09 | 18.88 | 493.79 |
+| onnx | 416 | coco128 | 0.7595 | 0.4775 | 0.5863 | 0.5926 | 0.4414 | 28.41 | 32.04 | 35.2 | 497.96 |
+| pytorch | 640 | coco128 | 0.6677 | 0.5982 | 0.6311 | 0.6777 | 0.5108 | 95.08 | 98.87 | 10.52 | 565.8 |
 
 ## phase8_edge_benchmark.csv
 
 | component | avg_ms | p95_ms | effective_fps |
 | --- | --- | --- | --- |
-| YOLO11n_ONNX_Vision | 52.64 | 58.81 | 19.0 |
-| Temporal_Baseline_ConvLSTM | 23.17 | 55.89 | 43.17 |
-| AST_INT8_Audio_Window | 2466.32 | 2685.77 | 0.41 |
-| EndToEnd_Video_Temporal_Fusion_PerFrame | 155.25 | 154.46 | 6.44 |
+| YOLO11n_ONNX_320 | 13.63 | 14.94 | 73.34 |
+| YOLO11n_ONNX_416 | 31.72 | 36.35 | 31.53 |
+| Temporal_OpticalFlow_Baseline | 5.3 | 7.41 | 188.81 |
+| YOLO11n_Pose_Stride4_Amortized | 15.72 | 58.7 | 63.62 |
+| YOLO11n_Pose_ActiveCall | 55.89 | 59.6 | 17.89 |
+| CNN_ConvLSTM_Temporal | 10.08 | 25.13 | 99.24 |
+| Acoustic_Prefilter_Gate | 1.85 | 2.9 | 541.58 |
+| AST_INT8_Audio_Window | 1393.02 | 1436.48 | 0.72 |
+| EndToEnd_Live_320_Pose_Fusion | 26.59 | 56.12 | 37.61 |
+| EndToEnd_Live_416_Pose_Fusion | 53.48 | 98.94 | 18.7 |

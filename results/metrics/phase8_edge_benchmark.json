@@ -7,8 +7,8 @@
     "physical_cores": 6,
     "logical_cores": 8,
     "total_ram_gb": 7.7,
-    "available_ram_gb": 1.52,
-    "project_disk_free_gb": 20.62,
+    "available_ram_gb": 1.29,
+    "project_disk_free_gb": 17.9,
     "python_version": "3.13.7",
     "compute_device": "cpu",
     "cuda_available": false,
@@ -21,37 +21,75 @@
   },
   "model_sizes_mb": {
     "yolo11n_pt_mb": 5.35,
-    "yolo11n_onnx_mb": 10.15,
+    "yolo11n_onnx_416_mb": 10.15,
+    "yolo11n_onnx_320_mb": 10.12,
     "yolo11n_openvino_mb": 10.33,
+    "yolo11n_pose_pt_mb": 5.97,
     "convlstm_ckpt_mb": 0.76,
     "ast_hf_cache_mb": 330.38
   },
-  "peak_process_rss_mb": 1107.43,
-  "avg_cpu_percent": 80.7,
+  "peak_process_rss_mb": 1184.05,
+  "avg_cpu_percent": 63.4,
   "stage_benchmarks": [
     {
-      "component": "YOLO11n_ONNX_Vision",
-      "avg_ms": 52.64,
-      "p95_ms": 58.81,
-      "effective_fps": 19.0
+      "component": "YOLO11n_ONNX_320",
+      "avg_ms": 13.63,
+      "p95_ms": 14.94,
+      "effective_fps": 73.34
     },
     {
-      "component": "Temporal_Baseline_ConvLSTM",
-      "avg_ms": 23.17,
-      "p95_ms": 55.89,
-      "effective_fps": 43.17
+      "component": "YOLO11n_ONNX_416",
+      "avg_ms": 31.72,
+      "p95_ms": 36.35,
+      "effective_fps": 31.53
+    },
+    {
+      "component": "Temporal_OpticalFlow_Baseline",
+      "avg_ms": 5.3,
+      "p95_ms": 7.41,
+      "effective_fps": 188.81
+    },
+    {
+      "component": "YOLO11n_Pose_Stride4_Amortized",
+      "avg_ms": 15.72,
+      "p95_ms": 58.7,
+      "effective_fps": 63.62
+    },
+    {
+      "component": "YOLO11n_Pose_ActiveCall",
+      "avg_ms": 55.89,
+      "p95_ms": 59.6,
+      "effective_fps": 17.89
+    },
+    {
+      "component": "CNN_ConvLSTM_Temporal",
+      "avg_ms": 10.08,
+      "p95_ms": 25.13,
+      "effective_fps": 99.24
+    },
+    {
+      "component": "Acoustic_Prefilter_Gate",
+      "avg_ms": 1.85,
+      "p95_ms": 2.9,
+      "effective_fps": 541.58
     },
     {
       "component": "AST_INT8_Audio_Window",
-      "avg_ms": 2466.32,
-      "p95_ms": 2685.77,
-      "effective_fps": 0.41
+      "avg_ms": 1393.02,
+      "p95_ms": 1436.48,
+      "effective_fps": 0.72
     },
     {
-      "component": "EndToEnd_Video_Temporal_Fusion_PerFrame",
-      "avg_ms": 155.25,
-      "p95_ms": 154.46,
-      "effective_fps": 6.44
+      "component": "EndToEnd_Live_320_Pose_Fusion",
+      "avg_ms": 26.59,
+      "p95_ms": 56.12,
+      "effective_fps": 37.61
+    },
+    {
+      "component": "EndToEnd_Live_416_Pose_Fusion",
+      "avg_ms": 53.48,
+      "p95_ms": 98.94,
+      "effective_fps": 18.7
     }
   ]
 }

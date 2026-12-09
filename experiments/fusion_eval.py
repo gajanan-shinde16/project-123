@@ -362,7 +362,7 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    fig, ax = plt.subplots(figsize=(10, 5.2))
+    fig, ax = plt.subplots(figsize=(10.2, 5.4))
     names = [r["detector"] for r in rows]
     f1s = [r["f1_score"] for r in rows]
     precs = [r["precision"] for r in rows]
@@ -372,17 +372,20 @@ def main() -> int:
     w = 0.2
     ax.bar(x - 1.5 * w, precs, w, label="Precision", color="#1f77b4")
     ax.bar(x - 0.5 * w, recs, w, label="Recall", color="#2ca02c")
-    ax.bar(x + 0.5 * w, f1s, w, label="F1-Score", color="#ff7f0e")
+    b_f1 = ax.bar(x + 0.5 * w, f1s, w, label="F1-Score", color="#ff7f0e")
     ax.bar(x + 1.5 * w, fprs, w, label="False Positive Rate", color="#d62728")
     ax.set_xticks(x)
-    ax.set_xticklabels(names, rotation=14, ha="right")
-    ax.set_ylim(0, 1.08)
+    ax.set_xticklabels(names, rotation=12, ha="right")
+    ax.set_ylim(0, 1.15)
     ax.set_ylabel("Score / Rate")
-    ax.set_title("Unimodal Baselines vs. Adaptive Multimodal Fusion (n=120 Episodes)")
-    ax.legend(loc="upper right")
+    ax.set_title("Unimodal Baselines vs. Adaptive Multimodal Fusion (n=120 Episodes)", pad=26)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.10), ncol=4, frameon=False)
     ax.grid(axis="y", alpha=0.25)
+    for bar in b_f1:
+        val = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width() / 2.0, val + 0.015, f"{val:.2f}", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
     plt.tight_layout()
-    plt.savefig(graph_path, dpi=150)
+    plt.savefig(graph_path, dpi=180)
     plt.close(fig)
 
     print("\n=== Phase 5 Unimodal vs. Multimodal Fusion Ablation ===")

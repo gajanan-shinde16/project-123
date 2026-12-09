@@ -1,6 +1,20 @@
 {
   "summary": [
     {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "dataset": "coco128",
+      "precision": 0.5588,
+      "recall": 0.4811,
+      "f1_score": 0.517,
+      "mAP50": 0.5329,
+      "mAP50_95": 0.3887,
+      "inference_ms": 11.1,
+      "total_pipeline_ms": 12.96,
+      "fps": 90.11,
+      "peak_rss_mb": 376.23
+    },
+    {
       "runtime": "pytorch",
       "imgsz": 416,
       "dataset": "coco128",
@@ -9,10 +23,10 @@
       "f1_score": 0.5935,
       "mAP50": 0.5943,
       "mAP50_95": 0.4438,
-      "inference_ms": 58.86,
-      "total_pipeline_ms": 61.4,
-      "fps": 16.99,
-      "peak_rss_mb": 466.15
+      "inference_ms": 52.96,
+      "total_pipeline_ms": 55.09,
+      "fps": 18.88,
+      "peak_rss_mb": 493.79
     },
     {
       "runtime": "onnx",
@@ -23,10 +37,10 @@
       "f1_score": 0.5863,
       "mAP50": 0.5926,
       "mAP50_95": 0.4414,
-      "inference_ms": 31.16,
-      "total_pipeline_ms": 37.54,
-      "fps": 32.09,
-      "peak_rss_mb": 489.95
+      "inference_ms": 28.41,
+      "total_pipeline_ms": 32.04,
+      "fps": 35.2,
+      "peak_rss_mb": 497.96
     },
     {
       "runtime": "pytorch",
@@ -37,13 +51,103 @@
       "f1_score": 0.6311,
       "mAP50": 0.6777,
       "mAP50_95": 0.5108,
-      "inference_ms": 100.66,
-      "total_pipeline_ms": 104.74,
-      "fps": 9.93,
-      "peak_rss_mb": 564.18
+      "inference_ms": 95.08,
+      "total_pipeline_ms": 98.87,
+      "fps": 10.52,
+      "peak_rss_mb": 565.8
     }
   ],
   "surveillance_classes": [
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "person",
+      "precision": 0.5871,
+      "recall": 0.5512,
+      "f1_score": 0.5686,
+      "mAP50": 0.5985,
+      "mAP50_95": 0.3994
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "bicycle",
+      "precision": 0.1777,
+      "recall": 0.1667,
+      "f1_score": 0.172,
+      "mAP50": 0.1716,
+      "mAP50_95": 0.153
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "car",
+      "precision": 0.488,
+      "recall": 0.1304,
+      "f1_score": 0.2059,
+      "mAP50": 0.1301,
+      "mAP50_95": 0.0809
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "motorcycle",
+      "precision": 0.6145,
+      "recall": 1.0,
+      "f1_score": 0.7612,
+      "mAP50": 0.9434,
+      "mAP50_95": 0.7435
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "bus",
+      "precision": 0.675,
+      "recall": 0.7143,
+      "f1_score": 0.6941,
+      "mAP50": 0.6733,
+      "mAP50_95": 0.5807
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "truck",
+      "precision": 0.369,
+      "recall": 0.3333,
+      "f1_score": 0.3502,
+      "mAP50": 0.2969,
+      "mAP50_95": 0.1891
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "backpack",
+      "precision": 0.3947,
+      "recall": 0.1667,
+      "f1_score": 0.2344,
+      "mAP50": 0.2401,
+      "mAP50_95": 0.1317
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "suitcase",
+      "precision": 0.7677,
+      "recall": 1.0,
+      "f1_score": 0.8686,
+      "mAP50": 0.8515,
+      "mAP50_95": 0.6276
+    },
+    {
+      "runtime": "onnx",
+      "imgsz": 320,
+      "class_name": "knife",
+      "precision": 0.2748,
+      "recall": 0.125,
+      "f1_score": 0.1718,
+      "mAP50": 0.2353,
+      "mAP50_95": 0.1046
+    },
     {
       "runtime": "pytorch",
       "imgsz": 416,
